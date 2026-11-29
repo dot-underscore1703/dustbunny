@@ -220,7 +220,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 				if(state.in_quotes == SINGLE_QUOTES){
 					to_write = '\\';
 				}else {
-					to_write = input[++idx];
+					if(input[idx + 1] != '\0') to_write = input[++idx];
 				}
 				
 				write_and_realloc(

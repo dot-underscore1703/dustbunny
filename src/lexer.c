@@ -96,8 +96,10 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 	state.tmp_text_size = 32;
 	state.tmp_text_buf = malloc(state.tmp_text_size);
 	state.text_written = 0;
+
+	size_t input_len = strlen(input);
 	
-	for(size_t idx = 0; input[idx] != '\0'; ++idx) {
+	for(size_t idx = 0; input[idx] != '\0' && idx < input_len; ++idx) {
 		if(state.tokens_written + 1 > buffer_len) {
 			Token **tmp = realloc(token_buffer, state.tokens_written *= 2);
 			if(!tmp) {
@@ -220,7 +222,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 				if(state.in_quotes == SINGLE_QUOTES){
 					to_write = '\\';
 				}else {
-					if(input[idx + 1] != '\0') to_write = input[++idx];
+					if(idx + 1 <= input_len) to_write = input[++idx];
 				}
 				
 				write_and_realloc(

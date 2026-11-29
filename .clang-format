@@ -1,10 +1,10 @@
 BasedOnStyle: LLVM
-IndentWidth: 4
-TabWidth: 4
-UseTab: Never
+UseTab: AlignWithSpaces
+IndentWidth: 8
+TabWidth: 8
 ColumnLimit: 100
 PointerAlignment: Right
 BreakBeforeBraces: Attach
-AllowShortIfStatementsOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Always
 AllowShortLoopsOnASingleLine: false
 SortIncludes: CaseSensitive

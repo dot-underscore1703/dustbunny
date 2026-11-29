@@ -22,7 +22,7 @@ static size_t get_argc(char **argv) {
 
 /// Builtin command for printing help screen and usage, alongside other details like version,
 /// license etc.
-void builtins_help(char **argv) {
+int builtins_help(char **argv) {
 	if (get_argc(argv) > 1) {
 		if (strcmp(argv[1], "help") == 0) {
 			printf("print help and information about dustbunny or a specific command");
@@ -46,7 +46,7 @@ void builtins_help(char **argv) {
 		} else if (strcmp(argv[1], "pwd") == 0) {
 			printf("print working directory\n");
 		}
-		return;
+		return 0;
 	}
 	printf("_____█________________█___█_____________________________\n"
 	       "_____█________________█___█_____________________________\n"
@@ -75,12 +75,15 @@ void builtins_help(char **argv) {
 
 	       DUSTBUNNY_RELEASE_YEAR,
 
-	       __DATE__, __TIME__);
+	       __DATE__, __TIME__
+	);
+
+	return 0;
 }
 
 /// Builtin command for changing of directories. The user may either simply enter a path to a
 /// directory, or prefix the path with the 'cd' command.
-void builtins_cd(char **argv) {
+int builtins_cd(char **argv) {
 	if (strcmp(argv[0], "cd") == 0) {
 		if (get_argc(argv) > 2) {
 			fprintf(stderr, "%s: Too many arguments\n", dustbunny_program_name);
@@ -106,7 +109,7 @@ void builtins_cd(char **argv) {
 				printf("%s: pwd: '%s'\n", dustbunny_program_name, argv[1]);
 			}
 		}
-		return;
+		return 0;
 	}
 	if (get_argc(argv) > 1) {
 		fprintf(stderr, "%s: Too many arguments\n", dustbunny_program_name);
@@ -124,38 +127,41 @@ void builtins_cd(char **argv) {
 			printf("%s: new working dir: '%s'\n", dustbunny_program_name, argv[0]);
 		}
 	}
+	return 0;
 }
 
 /// Builtin command for echoing (printing) strings.
-void builtins_echo(char **argv) {
+int builtins_echo(char **argv) {
 	while (*argv != NULL) {
 		printf("%s", *argv);
 		++argv;
 	}
+	return 0;
 }
 
 /// Builtin command for printing working directory.
-void builtins_pwd() {
+int builtins_pwd() {
 	char *pwd = getcwd(NULL, 32);
 	if (pwd != NULL) {
 		printf("%s\n", pwd);
 		free(pwd);
 	} else {
 		perror("dustbunny");
+		return 1;
 	}
-	return;
+	return 0;
 }
 
-void builtins_export(char **argv) {
+int builtins_export(char **argv) {
 	if (get_argc(argv) > 2) {
 		printf("%s: Too many arguments\n", dustbunny_program_name);
-		return;
+		return 1;
 	}
 	// use '=' because we need the character and not a string containing =
 	char *equals = strchr(argv[1], '=');
 
 	if (!equals) {
-		return;
+		return 1;
 	}
 
 	// if equals was found
@@ -165,5 +171,5 @@ void builtins_export(char **argv) {
 
 	setenv(env_name, env_value, 1);
 
-	return;
+	return 0;
 }

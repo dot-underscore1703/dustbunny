@@ -2,10 +2,12 @@
 // TOKENS.C - IM KINDA THE TOKEN TYPE
 // ==================================
 
-#include "debug.h"
-#include <stdio.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
 #include <string.h>
+
+#include "debug.h"
 
 typedef enum {
 	TokenText,
@@ -29,6 +31,10 @@ typedef struct Token {
 	char *value;
 	size_t val_len;
 } Token;
+
+//
+// TOKEN FUNCTIONS
+//
 
 /// Create new token
 Token *token_new(TokenType type, char *value) {

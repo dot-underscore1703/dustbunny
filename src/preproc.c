@@ -1,8 +1,8 @@
 #include <stdlib.h> // malloc()
 #include <string.h> // strlen()
 
+#include "debug.h"  // dustbunny_debug()
 #include "tokens.h" // Token
-#include "debug.h"	// dustbunny_debug()
 
 // What the FUCK was I thinking writing this???
 // Literally just prepending "state." to every variable in preprocess_tokens.
@@ -13,13 +13,13 @@
 // Quotation state
 enum Quotations {
 	NO_QUOTES,
-	SINGLE_QUOTES,	// ''
-	DOUBLE_QUOTES,	// ""
+	SINGLE_QUOTES, // ''
+	DOUBLE_QUOTES, // ""
 };
 
 struct PreprocessorState {
 	enum Quotations in_quotes;
-	
+
 	size_t tokens_written;
 	size_t max_tokens;
 	Token **processed;
@@ -28,24 +28,24 @@ struct PreprocessorState {
 };
 
 /// Calculate available size and append text to a string. Reallocates if necessary.
-static char *add_and_realloc(char *to, char *from){
-	dustbunny_debug("adding text '%s' to temporary token string",from);
+static char *add_and_realloc(char *to, char *from) {
+	dustbunny_debug("adding text '%s' to temporary token string", from);
 
 	size_t from_size = strlen(from);
 	size_t to_size = strlen(to);
-	
+
 	// use a temporary for protection in case of realloc() failure
 	char *tmp = realloc(to, to_size + from_size + 1);
 
 	// make sure that reallocation worked
-	if(!tmp){
+	if (!tmp) {
 		dustbunny_debug("temporary reallocation failure");
 		return NULL;
 	}
 	to = tmp;
 	tmp = NULL;
 
-	return strcat(to, from); 
+	return strcat(to, from);
 }
 
 static char *expand_string(char *str, int quoting) {
@@ -54,37 +54,37 @@ static char *expand_string(char *str, int quoting) {
 	// so strlen doesnt fucking shit itself
 	expanded[0] = '\0';
 
-	for(size_t i = 0; i < strlen(str); ++i) {
-		if(i == 0 && str[i] == '~' && quoting == NO_QUOTES){
-			switch(str[++i]){
-				case '/': {
-					expanded = add_and_realloc(expanded, getenv("HOME"));
-					char slash[] = {'/', '\0'};
-					expanded = add_and_realloc(expanded, slash);
-					break;
-				}
-				case '-': {
-					expanded = add_and_realloc(expanded, getenv("PWD"));
-					break;
-				}
-				case '+': {
-					expanded = add_and_realloc(expanded, getenv("OLDPWD"));
-					break;
-				}
-				case '\0': {
-					expanded = add_and_realloc(expanded, getenv("HOME"));
-					break;
-				}
-				default: {
-					char terminated[] = {'~', str[i], '\0'};
-					expanded = add_and_realloc(expanded, terminated);
-				}
+	for (size_t i = 0; i < strlen(str); ++i) {
+		if (i == 0 && str[i] == '~' && quoting == NO_QUOTES) {
+			switch (str[++i]) {
+			case '/': {
+				expanded = add_and_realloc(expanded, getenv("HOME"));
+				char slash[] = {'/', '\0'};
+				expanded = add_and_realloc(expanded, slash);
+				break;
 			}
-		}else if(str[i] == '$' && quoting != SINGLE_QUOTES){
+			case '-': {
+				expanded = add_and_realloc(expanded, getenv("PWD"));
+				break;
+			}
+			case '+': {
+				expanded = add_and_realloc(expanded, getenv("OLDPWD"));
+				break;
+			}
+			case '\0': {
+				expanded = add_and_realloc(expanded, getenv("HOME"));
+				break;
+			}
+			default: {
+				char terminated[] = {'~', str[i], '\0'};
+				expanded = add_and_realloc(expanded, terminated);
+			}
+			}
+		} else if (str[i] == '$' && quoting != SINGLE_QUOTES) {
 			char *varstr = malloc(16);
 			varstr[0] = '\0';
 
-			while(str[i] != ' ' && str[i] != '\0' && str[i++] != '\n') {
+			while (str[i] != ' ' && str[i] != '\0' && str[i++] != '\n') {
 				char terminated[] = {str[i], '\0'};
 				varstr = add_and_realloc(varstr, terminated);
 			}
@@ -92,12 +92,12 @@ static char *expand_string(char *str, int quoting) {
 			expanded = add_and_realloc(expanded, getenv(varstr));
 
 			free(varstr);
-		}else {
+		} else {
 			char terminated[] = {str[i], '\0'};
 			expanded = add_and_realloc(expanded, terminated);
 		}
 	}
-	
+
 	return expanded;
 }
 
@@ -109,7 +109,7 @@ Token **preprocess_tokens(Token **tokens) {
 
 	state.tokens_written = 0;
 
-	state.max_tokens = sizeof(Token*) * 128;
+	state.max_tokens = sizeof(Token *) * 128;
 	state.processed = malloc(state.max_tokens);
 
 	state.tmp_text = malloc(32);
@@ -120,10 +120,10 @@ Token **preprocess_tokens(Token **tokens) {
 	// 0 for no quotes, 1 for single quotes, 2 for double quotes.
 	state.in_quotes = NO_QUOTES;
 
-	while(*tokens) {
-		if(state.tokens_written + 1 > state.max_tokens) {
+	while (*tokens) {
+		if (state.tokens_written + 1 > state.max_tokens) {
 			Token **tmp = realloc(state.processed, state.max_tokens *= 2);
-			if(!tmp) {
+			if (!tmp) {
 				dustbunny_debug("Reallocation error");
 				free(state.processed);
 
@@ -134,94 +134,100 @@ Token **preprocess_tokens(Token **tokens) {
 			tmp = NULL;
 		}
 		Token *token = *tokens;
-		switch(token->type) {
-			// THESE TOKENS ARE DISCARED IN PREPROCESSING.
-			case TokenQuote: {
-				dustbunny_debug("found quote token");
-				if(state.in_quotes == SINGLE_QUOTES){
-					state.in_quotes = NO_QUOTES;
-				}else if(state.in_quotes == NO_QUOTES){
-					state.in_quotes = SINGLE_QUOTES;
-				}else{
-					char terminated[] = {'\'', '\0'};
-					state.tmp_text = add_and_realloc(state.tmp_text, terminated);
-				}
-				
-				break;
+		switch (token->type) {
+		// THESE TOKENS ARE DISCARED IN PREPROCESSING.
+		case TokenQuote: {
+			dustbunny_debug("found quote token");
+			if (state.in_quotes == SINGLE_QUOTES) {
+				state.in_quotes = NO_QUOTES;
+			} else if (state.in_quotes == NO_QUOTES) {
+				state.in_quotes = SINGLE_QUOTES;
+			} else {
+				char terminated[] = {'\'', '\0'};
+				state.tmp_text = add_and_realloc(state.tmp_text, terminated);
 			}
-			case TokenDblQuote: {
-				dustbunny_debug("found dblquote token");
-				if(state.in_quotes == DOUBLE_QUOTES) {
-					state.in_quotes = NO_QUOTES;
-				}else if(state.in_quotes == NO_QUOTES){
-					state.in_quotes = DOUBLE_QUOTES;
-				}else {
-					char terminated[] = {'"', '\0'};
-					state.tmp_text = add_and_realloc(state.tmp_text, terminated);
-				}
-				break;
-			}
-			// THESE TOKENS ARE DISCARED IN PREPROCESSING.
-			case TokenSpace: {
-				dustbunny_debug("found space token");
-				if(state.in_quotes){		
-					char *even_more_temporary_text_buffer = malloc(strlen(state.tmp_text) + 2); // +2 because strlen doesnt count the terminator character, 
-					if(!even_more_temporary_text_buffer){								  // which we need, and we are also adding a character
-						dustbunny_debug("allocation error");
-						return NULL;
-					}
 
-					if(!strcpy(even_more_temporary_text_buffer, state.tmp_text)){
-						dustbunny_debug("error copying string");
-						return NULL;
-					}
-						 	
-					if(!strcat(even_more_temporary_text_buffer, " ")){
-						dustbunny_debug("error catenating string");
-						return NULL;	
-					}
+			break;
+		}
+		case TokenDblQuote: {
+			dustbunny_debug("found dblquote token");
+			if (state.in_quotes == DOUBLE_QUOTES) {
+				state.in_quotes = NO_QUOTES;
+			} else if (state.in_quotes == NO_QUOTES) {
+				state.in_quotes = DOUBLE_QUOTES;
+			} else {
+				char terminated[] = {'"', '\0'};
+				state.tmp_text = add_and_realloc(state.tmp_text, terminated);
+			}
+			break;
+		}
+		// THESE TOKENS ARE DISCARED IN PREPROCESSING.
+		case TokenSpace: {
+			dustbunny_debug("found space token");
+			if (state.in_quotes) {
+				char *even_more_temporary_text_buffer = malloc(
+				    strlen(state.tmp_text) +
+				    2); // +2 because strlen doesnt count the terminator character,
+				if (!even_more_temporary_text_buffer) { // which we need, and we are
+				                                        // also adding a character
+					dustbunny_debug("allocation error");
+					return NULL;
+				}
 
-					free(state.tmp_text);
-					state.tmp_text = even_more_temporary_text_buffer;
-					even_more_temporary_text_buffer = NULL;
-					break;
-				}else if(state.tmp_text && state.tmp_text[0] != '\0') {
-					state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
-					state.tmp_text[0] = '\0';
+				if (!strcpy(even_more_temporary_text_buffer, state.tmp_text)) {
+					dustbunny_debug("error copying string");
+					return NULL;
 				}
+
+				if (!strcat(even_more_temporary_text_buffer, " ")) {
+					dustbunny_debug("error catenating string");
+					return NULL;
+				}
+
+				free(state.tmp_text);
+				state.tmp_text = even_more_temporary_text_buffer;
+				even_more_temporary_text_buffer = NULL;
 				break;
+			} else if (state.tmp_text && state.tmp_text[0] != '\0') {
+				state.processed[state.tokens_written++] =
+				    token_new(TokenText, state.tmp_text);
+				state.tmp_text[0] = '\0';
 			}
-			case TokenText: {
-				dustbunny_debug("found text token");
-				
-				if(state.in_quotes == SINGLE_QUOTES) {
-					state.tmp_text = add_and_realloc(state.tmp_text,token->value);
-				}else {
-					char *expanded_value = expand_string(token->value, state.in_quotes);
-					state.tmp_text = add_and_realloc(state.tmp_text, expanded_value);
-					free(expanded_value);
-				}
-				break;
+			break;
+		}
+		case TokenText: {
+			dustbunny_debug("found text token");
+
+			if (state.in_quotes == SINGLE_QUOTES) {
+				state.tmp_text = add_and_realloc(state.tmp_text, token->value);
+			} else {
+				char *expanded_value = expand_string(token->value, state.in_quotes);
+				state.tmp_text = add_and_realloc(state.tmp_text, expanded_value);
+				free(expanded_value);
 			}
-			default: {
-				dustbunny_debug("other token, appending");
-				if(strlen(state.tmp_text) > 0){
-					state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
-					state.tmp_text[0] = '\0';
-				}
-				state.processed[state.tokens_written++] = token_new(token->type, token->value);
+			break;
+		}
+		default: {
+			dustbunny_debug("other token, appending");
+			if (strlen(state.tmp_text) > 0) {
+				state.processed[state.tokens_written++] =
+				    token_new(TokenText, state.tmp_text);
+				state.tmp_text[0] = '\0';
 			}
+			state.processed[state.tokens_written++] =
+			    token_new(token->type, token->value);
+		}
 		}
 		++tokens;
 	}
 	size_t tmp_text_len = strlen(state.tmp_text);
-	if(tmp_text_len > 0){
+	if (tmp_text_len > 0) {
 		state.tmp_text[tmp_text_len] = '\0';
 		dustbunny_debug("cleaning up unprocessed text");
-		state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);	
+		state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
 	}
 
 	free(state.tmp_text);
 	state.processed[state.tokens_written] = NULL;
 	return state.processed;
-}	
+}

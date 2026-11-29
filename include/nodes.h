@@ -11,7 +11,7 @@ typedef enum NodeType {
 	NodePipe,
 	NodeRedirectTo,
 	NodeRedirectFrom,
-	
+
 	NodeSendToBackground,
 	NodeExecuteOnSuccess,
 	NodeExecuteOnFailure
@@ -19,13 +19,13 @@ typedef enum NodeType {
 
 typedef struct Node {
 	NodeType type;
-	
+
 	struct Node *parent;
 	size_t parent_idx;
 
 	struct Node **children;
 	size_t children_amt;
-	
+
 	char *value;
 } Node;
 

@@ -8,5 +8,4 @@ int parse_tokens(Token **tokens);
 int execute(char **argv);
 int get_argc(char **argv);
 
-
 #endif

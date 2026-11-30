@@ -5,6 +5,11 @@
 #include "debug.h"
 #include "tokens.h"
 
+#define SET_QUOTES(quotes) state.in_quotes = quotes
+
+// TODO: I swear I wrote a TODO about switching the functions to use LexerState instead of lots of params
+// Find that TODO, and remove it (if it exists)
+
 enum Quotations {
 	NO_QUOTES, // Since we haven't assigned a custom value to this, its the same as 0, which
 	           // makes it falsy. This means we can still use (!state.in_quotes) and
@@ -23,15 +28,14 @@ struct LexerState {
 	size_t text_written;
 };
 
-static int write_and_realloc(char **buffer, size_t *buf_size, size_t *amount_written,
-                             char to_write) {
+static int write_and_realloc(struct LexerState *state, char to_write) {
 	dustbunny_debug("appending char '%c' to data", to_write);
 
-	if (*amount_written + 1 > *buf_size) {
+	if (state->text_written + 1 > state->tmp_text_size) {
 		dustbunny_debug("buffer cant support more data, reallocating");
 
 		// avoid memory leak by using temporary pointer
-		char *tmp = realloc(*buffer, *buf_size *= 2);
+		char *tmp = realloc(state->tmp_text_buf, state->tmp_text_size *= 2);
 		if (!tmp) {
 			// ya probably fucked but lets not make assumptions.
 			dustbunny_debug("reallocation failed");
@@ -40,32 +44,29 @@ static int write_and_realloc(char **buffer, size_t *buf_size, size_t *amount_wri
 
 		// we have confirmed the temporary is safe to use so we give back to buffer and
 		// discard pointer
-		*buffer = tmp;
+		state->tmp_text_buf = tmp;
 		tmp = NULL;
 	}
 
-	(*buffer)[(*amount_written)++] = to_write;
+	state->tmp_text_buf[state->text_written++] = to_write;
 	return 0;
 }
 
-static void finalise_and_write_token(char **text_buffer, size_t *text_buf_size,
-                                     size_t *text_written,
-
-                                     Token **token_buffer, size_t *tokens_written) {
+static void finalise_and_write_token(struct LexerState *state, Token **token_buffer) {
 	dustbunny_debug("finalising for token write.");
 
 	// null-terminate token and write to list
-	write_and_realloc(text_buffer, text_buf_size, text_written, '\0');
+	write_and_realloc(state, '\0');
 
-	token_buffer[(*tokens_written)++] = token_new(TokenText, *text_buffer);
+	token_buffer[state->tokens_written++] = token_new(TokenText, state->tmp_text_buf);
 
 	// clean up and reset temporaries to be reused.
-	*text_buf_size = 32;
-	*text_written = 0;
+	state->tmp_text_size = 32;
+	state->text_written = 0;
 
-	free(*text_buffer);
-	*text_buffer = malloc(*text_buf_size);
-	*text_buffer[0] = '\0';
+	free(state->tmp_text_buf);
+	state->tmp_text_buf = malloc(state->tmp_text_size);
+	state->tmp_text_buf[0] = '\0';
 }
 
 int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
@@ -106,9 +107,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found space");
 
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 			if (state.tokens_written > 0 &&
 			    token_buffer[state.tokens_written - 1] != NULL &&
@@ -121,9 +120,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found newline");
 
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			token_buffer[state.tokens_written++] = token_new(TokenNewline, NULL);
@@ -133,19 +130,16 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found quote");
 
 			if (state.in_quotes == DOUBLE_QUOTES) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '\'');
+				write_and_realloc(&state, '\'');
 				break;
 			} else if (state.in_quotes == SINGLE_QUOTES) {
-				state.in_quotes = NO_QUOTES;
+				SET_QUOTES(NO_QUOTES);
 			} else if (state.in_quotes == NO_QUOTES) {
-				state.in_quotes = SINGLE_QUOTES;
+				SET_QUOTES(SINGLE_QUOTES);
 			}
 
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			token_buffer[state.tokens_written++] = token_new(TokenQuote, NULL);
@@ -156,8 +150,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found dblquote");
 
 			if (state.in_quotes == SINGLE_QUOTES) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '"');
+				write_and_realloc(&state, '"');
 				break;
 			} else if (state.in_quotes == DOUBLE_QUOTES) {
 				state.in_quotes = NO_QUOTES;
@@ -166,9 +159,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			}
 
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			token_buffer[state.tokens_written++] = token_new(TokenDblQuote, NULL);
@@ -186,22 +177,18 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 				if (idx + 1 <= input_len) to_write = input[++idx];
 			}
 
-			write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-			                  &state.text_written, to_write);
+			write_and_realloc(&state, to_write);
 			break;
 		}
 		case '|': {
 			dustbunny_debug("found pipe");
 
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '|');
+				write_and_realloc(&state, '|');
 				break;
 			}
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			// two consecutive pipes has its own token
@@ -220,14 +207,11 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found bracketin");
 
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '<');
+				write_and_realloc(&state, '<');
 				break;
 			}
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			token_buffer[state.tokens_written++] = token_new(TokenBracketIn, NULL);
@@ -239,14 +223,11 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found bracketout");
 
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '>');
+				write_and_realloc(&state, '>');
 				break;
 			}
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			token_buffer[state.tokens_written++] = token_new(TokenBracketOut, NULL);
@@ -258,34 +239,27 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found equals");
 
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '=');
+				write_and_realloc(&state, '=');
 				break;
 			}
 			if (state.first_token) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 
 				token_buffer[state.tokens_written++] = token_new(TokenEquals, NULL);
 				state.first_token = 0;
 			} else {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '=');
+				write_and_realloc(&state, '=');
 			}
 			break;
 		}
 
 		case '&': {
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '&');
+				write_and_realloc(&state, '&');
 				break;
 			}
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 
 			// two consecutive ampersands has its own token
@@ -303,14 +277,11 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 		}
 		case '#': {
 			if (state.in_quotes) {
-				write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-				                  &state.text_written, '#');
+				write_and_realloc(&state, '#');
 				break;
 			}
 			if (state.text_written > 0) {
-				finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-				                         &state.text_written, token_buffer,
-				                         &state.tokens_written);
+				finalise_and_write_token(&state, token_buffer);
 			}
 			// hahahaha fucking destroy EVERYTHING
 			while (input[idx] != '\0' && input[idx] != '\n') {
@@ -322,16 +293,14 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 		default: {
 			dustbunny_debug("defaulting");
-			write_and_realloc(&state.tmp_text_buf, &state.tmp_text_size,
-			                  &state.text_written, input[idx]);
+			write_and_realloc(&state, input[idx]);
 			break;
 		}
 		}
 	}
 	if (state.text_written > 0) {
 		dustbunny_debug("cleaning up untokenised text");
-		finalise_and_write_token(&state.tmp_text_buf, &state.tmp_text_size,
-		                         &state.text_written, token_buffer, &state.tokens_written);
+		finalise_and_write_token(&state, token_buffer);
 	}
 
 	free(state.tmp_text_buf);

@@ -4,16 +4,19 @@
 
 #include "debug.h"
 #include "tokens.h"
+#include <stdio.h>
 
 #define SET_QUOTES(quotes) state.in_quotes = quotes
 
-// TODO: I swear I wrote a TODO about switching the functions to use LexerState instead of lots of params
-// Find that TODO, and remove it (if it exists)
+#define SENTINEL -1
+
+// TODO: I swear I wrote a TODO about switching the functions to use LexerState instead of lots of
+// params Find that TODO, and remove it (if it exists)
 
 enum Quotations {
-	NO_QUOTES, // Since we haven't assigned a custom value to this, its the same as 0, which
-	           // makes it falsy. This means we can still use (!state.in_quotes) and
-	           // (state.quotes).
+	NO_QUOTES,     // Since we haven't assigned a custom value to this, its the same as 0, which
+	               // makes it falsy. This means we can still use (!state.in_quotes) and
+	               // (state.quotes).
 	SINGLE_QUOTES, // These have the values of 1 and
 	DOUBLE_QUOTES  // 2 though, so they are truthy.
 };
@@ -90,7 +93,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 	size_t input_len = strlen(input);
 
-	for (size_t idx = 0; input[idx] != '\0' && idx < input_len; ++idx) {
+	for (size_t idx = 0; idx < input_len && input[idx] != '\0'; ++idx) {
 		if (state.tokens_written + 1 > buffer_len) {
 			Token **tmp = realloc(token_buffer, state.tokens_written *= 2);
 			if (!tmp) {
@@ -170,14 +173,16 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			dustbunny_debug("found escape");
 
 			// We shouldn't escape chars if in single quotes.
-			char to_write;
+			// NOTE: this is a temp fix
+			int to_write = SENTINEL;
 			if (state.in_quotes == SINGLE_QUOTES) {
 				to_write = '\\';
 			} else {
-				if (idx + 1 <= input_len) to_write = input[++idx];
+				if (idx + 1 < input_len) to_write = input[++idx];
 			}
 
-			write_and_realloc(&state, to_write);
+			if (to_write != SENTINEL) write_and_realloc(&state, (char)to_write);
+
 			break;
 		}
 		case '|': {

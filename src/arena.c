@@ -1,24 +1,26 @@
-#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "debug.h"
 
 // Arena allocators gon make this so much easier
 typedef struct {
-	void *data;			// We use void* instead of a specific type because we want to use this for both tokens and AST nodes
+	void *data; // We use void* instead of a specific type because we want to use this for both
+	            // tokens and AST nodes
 	size_t size;
 	size_t used;
 
-	size_t alignment;	// Alignment should always be 8, but have this here incase it varies
+	size_t alignment; // Alignment should always be 8, but have this here incase it varies
 } Arena;
 
-// If this isn't self explanatory these types are used to check that things such as creating arenas, or allocating, actually succeeded.
+// If this isn't self explanatory these types are used to check that things such as creating arenas,
+// or allocating, actually succeeded.
 typedef struct {
 	Arena arena;
-	bool success;	
-} ArenaResult;	
+	bool success;
+} ArenaResult;
 
 typedef struct {
 	void *ptr;
@@ -34,9 +36,9 @@ ArenaResult arena_create(size_t size, size_t alignment) {
 	Arena out = {0};
 
 	out.data = malloc(size);
-	if(!out.data){
+	if (!out.data) {
 		dustbunny_debug("error allocating space for arena");
-		return (ArenaResult){out,  false}; 
+		return (ArenaResult){out, false};
 	}
 
 	out.size = size;
@@ -54,13 +56,12 @@ ArenaAlloc arena_alloc(Arena *arena, size_t size) {
 	size_t alignment = (arena->alignment - (arena->used % arena->alignment)) % arena->alignment;
 
 	// This calculates the pointer location based on the alignment.
-	// Todo: I hate pointer arithmetic, find an alternative if possible.
-	void *ptr = (uint8_t*)arena->data + arena->used + alignment;
+	void *ptr = (uint8_t *)arena->data + arena->used + alignment;
 	size_t offset = arena->used + alignment;
 
-	if(offset > arena->size || size > arena->size - offset) 
+	if (offset > arena->size || size > arena->size - offset)
 		// Out of bounds
-		return (ArenaAlloc){NULL,false};
+		return (ArenaAlloc){NULL, false};
 
 	arena->used += size + alignment;
 	return (ArenaAlloc){ptr, true};
@@ -68,7 +69,7 @@ ArenaAlloc arena_alloc(Arena *arena, size_t size) {
 
 ArenaAlloc arena_realloc(Arena *arena, size_t new_size, void *src, size_t old_size) {
 	ArenaAlloc out = arena_alloc(arena, new_size);
-	if(!out.success) return (ArenaAlloc){NULL, false};
+	if (!out.success) return (ArenaAlloc){NULL, false};
 
 	void *ptr = memcpy(out.ptr, src, old_size < new_size ? old_size : new_size);
 	return (ArenaAlloc){ptr, true};

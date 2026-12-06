@@ -3,33 +3,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "arena.h"
 #include "debug.h"
 
 // Arena allocators gon make this so much easier
-typedef struct {
-	void *data; // We use void* instead of a specific type because we want to use this for both
-	            // tokens and AST nodes
-	size_t size;
-	size_t used;
-
-	size_t alignment; // Alignment should always be 8, but have this here incase it varies
-} Arena;
-
-// If this isn't self explanatory these types are used to check that things such as creating arenas,
-// or allocating, actually succeeded.
-typedef struct {
-	Arena arena;
-	bool success;
-} ArenaResult;
-
-typedef struct {
-	void *ptr;
-	bool success;
-} ArenaAlloc;
-
-//
-// ARENA FUNCTIONS
-//
 
 /// Create a new arena, specifying the size and alignment.
 ArenaResult arena_create(size_t size, size_t alignment) {
@@ -50,29 +27,29 @@ ArenaResult arena_create(size_t size, size_t alignment) {
 }
 
 /// Allocate data to the arena.
-ArenaAlloc arena_alloc(Arena *arena, size_t size) {
+ArenaAllocResult arena_alloc(Arena *arena, size_t size) {
 	// This speeds up searching the arena at the cost of a few wasted bytes
 	// Todo: Modulo is slow, can we replace it?
 	size_t alignment = (arena->alignment - (arena->used % arena->alignment)) % arena->alignment;
 
-	// This calculates the pointer location based on the alignment.
-	void *ptr = (uint8_t *)arena->data + arena->used + alignment;
-	size_t offset = arena->used + alignment;
+	// This calculates the offset based on the alignment.
+	uint32_t offset = arena->used + alignment;
 
 	if (offset > arena->size || size > arena->size - offset)
 		// Out of bounds
-		return (ArenaAlloc){NULL, false};
+		return (ArenaAllocResult){NULL, false};
 
 	arena->used += size + alignment;
-	return (ArenaAlloc){ptr, true};
+	return (ArenaAllocResult){(ArenaAlloc){arena, offset}, true};
 }
 
-ArenaAlloc arena_realloc(Arena *arena, size_t new_size, void *src, size_t old_size) {
-	ArenaAlloc out = arena_alloc(arena, new_size);
-	if (!out.success) return (ArenaAlloc){NULL, false};
+ArenaAllocResult arena_realloc(Arena *arena, ArenaAlloc src, size_t new_size) {
+	ArenaAllocResult out = arena_alloc(arena, new_size);
+	if (!out.success) return (ArenaAllocResult){NULL, false};
 
-	void *ptr = memcpy(out.ptr, src, old_size < new_size ? old_size : new_size);
-	return (ArenaAlloc){ptr, true};
+	memcpy(arena_get_ptr(out.alloc), arena_get_ptr(src), new_size < src.size ? new_size : src.size);
+
+	return (ArenaAllocResult){out.alloc, true};
 }
 
 void arena_clear(Arena *arena) {

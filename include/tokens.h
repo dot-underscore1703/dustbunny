@@ -1,6 +1,7 @@
 #ifndef TOKENS_H
 #define TOKENS_H
 
+#include "arena.h"
 #include <stdlib.h>
 
 typedef enum {
@@ -26,9 +27,10 @@ typedef struct Token {
 	size_t val_len; // the length of said text stored.
 } Token;
 
-Token *token_new(TokenType type, char *value);
+ArenaResult token_arena_init(size_t size);
+void token_arena_destroy(Arena *arena);
 
-int token_destroy(Token *token);
+Token *token_new(TokenType type, char *value);
 
 char *token_type_as_str(char *buffer, size_t buffer_len, Token *token);
 

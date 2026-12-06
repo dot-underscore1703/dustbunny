@@ -2,11 +2,12 @@
 // TOKENS.C - IM KINDA THE TOKEN TYPE
 // ==================================
 
-#include <stdlib.h>
-#include <stdio.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "arena.h"
 #include "debug.h"
 
 typedef enum {
@@ -36,17 +37,34 @@ typedef struct Token {
 // TOKEN FUNCTIONS
 //
 
+Arena token_arena_init(size_t size) {
+	ArenaResult result = arena_create(size, 8);
+	if (!result.success) {
+		dustbunny_debug("failure initialising token arena");
+		return (Arena){0};
+	}
+
+	return result.arena;
+}
+
+void token_arena_destroy(Arena *arena) {
+	arena_free(arena);
+	return;
+}
+
 /// Create new token
-Token *token_new(TokenType type, char *value) {
+Token *token_new(Arena *arena, TokenType type, char *value) {
 	size_t token_size = sizeof(Token);
 
 	dustbunny_debug("creating new token with size of %zu", token_size);
-	Token *new_token = malloc(sizeof(Token));
 
-	if (!new_token) {
+	ArenaAlloc result = arena_alloc(arena, sizeof(Token));
+	if (!result.success) {
 		dustbunny_debug("failed to allocate space for token");
 		return NULL;
 	}
+
+	Token *new_token = result.ptr;
 
 	// Token type is important so the parser knows how to use the token when constructing the
 	// AST
@@ -66,22 +84,6 @@ Token *token_new(TokenType type, char *value) {
 		new_token->val_len = -1;
 	}
 	return new_token;
-}
-
-/// Destroy the token at the pointer.
-int token_destroy(Token *token) {
-	dustbunny_debug("destroying token");
-
-	if (!token) {
-		dustbunny_debug("...but nobody came");
-		return 1;
-	};
-
-	free(token->value);
-	free(token);
-	token = NULL;
-
-	return 0;
 }
 
 /// Get the type of the Token* passed to the function as a string. Useful for debugging.

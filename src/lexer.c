@@ -1,7 +1,9 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/cdefs.h>
 
+#include "arena.h"
 #include "debug.h"
 #include "tokens.h"
 
@@ -52,7 +54,7 @@ static int write_and_realloc(struct LexerState *state, char to_write) {
 	return 0;
 }
 
-static void finalise_and_write_token(struct LexerState *state, Token **token_buffer) {
+static void finalise_and_write_token(struct LexerState *state, TokenPtr *token_buffer) {
 	dustbunny_debug("finalising for token write.");
 
 	// null-terminate token and write to list
@@ -67,9 +69,10 @@ static void finalise_and_write_token(struct LexerState *state, Token **token_buf
 	free(state->tmp_text_buf);
 	state->tmp_text_buf = malloc(state->tmp_text_size);
 	state->tmp_text_buf[0] = '\0';
+	return;
 }
 
-int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
+int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 	dustbunny_debug("tokenising input...");
 
 	struct LexerState state;
@@ -92,7 +95,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 	for (size_t idx = 0; idx < input_len && input[idx] != '\0'; ++idx) {
 		if (state.tokens_written + 1 > buffer_len) {
-			Token **tmp = realloc(token_buffer, state.tokens_written *= 2);
+			TokenPtr *tmp = realloc(token_buffer, sizeof(TokenPtr) * (state.tokens_written *= 2));
 			if (!tmp) {
 				dustbunny_debug("Reallocation error");
 				free(token_buffer);
@@ -109,9 +112,9 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 			if (state.text_written > 0) {
 				finalise_and_write_token(&state, token_buffer);
 			}
-			if (state.tokens_written > 0 &&
-			    token_buffer[state.tokens_written - 1] != NULL &&
-			    token_buffer[state.tokens_written - 1]->type != TokenSpace) {
+			if (state.tokens_written > 0 && token_buffer[state.tokens_written - 1].arena != NULL &&
+			    ((Token *)arena_get_ptr(token_buffer[state.tokens_written - 1]))->type !=
+			        TokenSpace) {
 				token_buffer[state.tokens_written++] = token_new(TokenSpace, NULL);
 			}
 			break;
@@ -198,8 +201,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 			// two consecutive pipes has its own token
 			if (input[idx + 1] == '|') {
-				token_buffer[state.tokens_written++] =
-				    token_new(TokenDblPipe, NULL);
+				token_buffer[state.tokens_written++] = token_new(TokenDblPipe, NULL);
 				++idx;
 			} else {
 				token_buffer[state.tokens_written++] = token_new(TokenPipe, NULL);
@@ -269,12 +271,10 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 			// two consecutive ampersands has its own token
 			if (input[idx + 1] == '&') {
-				token_buffer[state.tokens_written++] =
-				    token_new(TokenDblAmpersand, NULL);
+				token_buffer[state.tokens_written++] = token_new(TokenDblAmpersand, NULL);
 				++idx;
 			} else {
-				token_buffer[state.tokens_written++] =
-				    token_new(TokenAmpersand, NULL);
+				token_buffer[state.tokens_written++] = token_new(TokenAmpersand, NULL);
 			}
 
 			state.first_token = 0;
@@ -310,7 +310,7 @@ int tokenise_input(Token **token_buffer, size_t buffer_len, char *input) {
 
 	free(state.tmp_text_buf);
 
-	token_buffer[state.tokens_written] = NULL;
+	token_buffer[state.tokens_written] = (TokenPtr){NULL};
 	dustbunny_debug("Tokens written:%i", state.tokens_written);
 	return 0;
 }

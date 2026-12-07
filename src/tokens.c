@@ -2,6 +2,7 @@
 // TOKENS.C - IM KINDA THE TOKEN TYPE
 // ==================================
 
+#include "tokens.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,84 +11,73 @@
 #include "arena.h"
 #include "debug.h"
 
-typedef enum {
-	TokenText,
-	TokenQuote,
-	TokenDblQuote,
-	TokenNewline,
-	TokenSpace,
-	TokenSemicolon,
-	TokenPipe,
-	TokenDblPipe,
-	TokenBracketIn,
-	TokenBracketOut,
-	TokenEquals,
-	TokenAmpersand,
-	TokenDblAmpersand,
-	TokenUnknown
-} TokenType;
-
 typedef struct Token {
 	TokenType type;
 	char *value;
 	size_t val_len;
 } Token;
 
+typedef ArenaAlloc TokenPtr;
+
+static Arena token_arena;
+
 //
 // TOKEN FUNCTIONS
 //
 
-Arena token_arena_init(size_t size) {
+int token_arena_init(size_t size) {
 	ArenaResult result = arena_create(size, 8);
 	if (!result.success) {
 		dustbunny_debug("failure initialising token arena");
-		return (Arena){0};
+		return 1;
 	}
 
-	return result.arena;
+	token_arena = result.arena;
+	return 0;
 }
 
-void token_arena_destroy(Arena *arena) {
-	arena_free(arena);
+void token_arena_destroy() {
+	arena_free(&token_arena);
 	return;
 }
 
 /// Create new token
-Token *token_new(Arena *arena, TokenType type, char *value) {
+TokenPtr token_new(TokenType type, char *value) {
 	size_t token_size = sizeof(Token);
 
 	dustbunny_debug("creating new token with size of %zu", token_size);
 
-	ArenaAlloc result = arena_alloc(arena, sizeof(Token));
+	ArenaAllocResult result = arena_alloc(&token_arena, sizeof(Token));
 	if (!result.success) {
 		dustbunny_debug("failed to allocate space for token");
-		return NULL;
+		return (TokenPtr){NULL};
 	}
 
-	Token *new_token = result.ptr;
+	TokenPtr new_token = result.alloc;
+	Token *ptr = arena_get_ptr(new_token);
 
 	// Token type is important so the parser knows how to use the token when constructing the
 	// AST
-	new_token->type = type;
+	ptr->type = type;
 
 	if (value) {
 		char *tmp = strdup(value);
 		if (!value) {
 			dustbunny_debug("error duplicating strink for token value");
 		}
-		new_token->value = tmp;
-		new_token->val_len = strlen(value);
+		ptr->value = tmp;
+		ptr->val_len = strlen(value);
 
 		tmp = NULL;
 	} else {
-		new_token->value = NULL;
-		new_token->val_len = -1;
+		ptr->value = NULL;
+		ptr->val_len = -1;
 	}
 	return new_token;
 }
 
 /// Get the type of the Token* passed to the function as a string. Useful for debugging.
-char *token_type_as_str(char *buffer, size_t buffer_len, Token *token) {
+char *token_type_as_str(char *buffer, size_t buffer_len, TokenPtr token) {
 	dustbunny_debug("getting token type as string");
 
 	// we dont malloc our own string here because if the user doesnt allocate it, they shouldnt
@@ -101,12 +91,12 @@ char *token_type_as_str(char *buffer, size_t buffer_len, Token *token) {
 	}
 
 	// Check that token isnt null
-	if (token == NULL) {
+	if (token.arena == NULL) {
 		dustbunny_debug("token was null");
 		return NULL;
 	}
 
-	switch (token->type) {
+	switch (((Token *)arena_get_ptr(token))->type) {
 	case TokenText:
 		buffer = strcpy(buffer, "TokenText");
 		break;

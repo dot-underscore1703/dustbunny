@@ -27,11 +27,13 @@ typedef struct Token {
 	size_t val_len; // the length of said text stored.
 } Token;
 
-ArenaResult token_arena_init(size_t size);
-void token_arena_destroy(Arena *arena);
+typedef ArenaAlloc TokenPtr;
 
-Token *token_new(TokenType type, char *value);
+int token_arena_init(size_t size);
+void token_arena_destroy();
 
-char *token_type_as_str(char *buffer, size_t buffer_len, Token *token);
+TokenPtr token_new(TokenType type, char *value);
+
+char *token_type_as_str(char *buffer, size_t buffer_len, TokenPtr token);
 
 #endif

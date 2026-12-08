@@ -34,6 +34,6 @@ void token_arena_destroy();
 
 TokenPtr token_new(TokenType type, char *value);
 
-char *token_type_as_str(char *buffer, size_t buffer_len, TokenPtr token);
+char *token_type_as_str(char *buffer, size_t buffer_len, Token *token);
 
 #endif

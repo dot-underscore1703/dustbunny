@@ -11,6 +11,7 @@
 #include <readline/history.h>  // add_history()
 #include <readline/readline.h> // readline()
 
+#include "arena.h"
 #include "debug.h" // is_debug, dustbunny_debug()
 #include "dustbunny.h"
 #include "lexer.h"
@@ -28,32 +29,31 @@ struct ShellState {
 	char *program_name; // Store the name the program was invoked with.
 	bool print_only;    // If true, print the list of tokens instead of parsing/executing them.
 
-	int opt; // Store arg parsing option.
-	bool
-	    interactive_input; // Are we reading user input or has our command been passed via args?
+	int opt;                // Store arg parsing option.
+	bool interactive_input; // Are we reading user input or has our command been passed via args?
 
 	char *user_input; // Read user input into this variable.
 };
 
 const char *dustbunny_version_info =
-    "Dustbunny version " DUSTBUNNY_VERSION_MAJOR "." DUSTBUNNY_VERSION_MINOR
-    "." DUSTBUNNY_VERSION_PATCH "\n"
-    "Copyright (c)     " DUSTBUNNY_RELEASE_YEAR " Rory Lane.\n"
-    "License           MIT\n"
-    "Compiled on       " __DATE__ " at " __TIME__ ".\n\n"
-    "You can view the Dustbunny repo at https://github.com/dot-underscore1703/dustbunny\n";
+	"Dustbunny version " DUSTBUNNY_VERSION_MAJOR "." DUSTBUNNY_VERSION_MINOR
+	"." DUSTBUNNY_VERSION_PATCH "\n"
+	"Copyright (c)     " DUSTBUNNY_RELEASE_YEAR " Rory Lane.\n"
+	"License           MIT\n"
+	"Compiled on       " __DATE__ " at " __TIME__ ".\n\n"
+	"You can view the Dustbunny repo at https://github.com/dot-underscore1703/dustbunny\n";
 
 const char *dustbunny_usage =
-    "dustbunny [OPTIONS]\n\n"
+	"dustbunny [OPTIONS]\n\n"
 
-    "Options:\n"
-    "     -v, --version               Print version information and then exit.\n"
-    "     -c, --command <COMMAND>     Execute a command from args rather than interactive input.\n"
-    "     -d, --debug                 Enter debug mode and enable extreme logging (very verbose, "
-    "will clutter terminal).\n"
-    "     -h, --help                  Print usage information and then exit.\n"
-    "     -t, --tokens                Instead of parsing and executing input, lex into tokens and "
-    "print the tokens.\n";
+	"Options:\n"
+	"     -v, --version               Print version information and then exit.\n"
+	"     -c, --command <COMMAND>     Execute a command from args rather than interactive input.\n"
+	"     -d, --debug                 Enter debug mode and enable extreme logging (very verbose, "
+	"will clutter terminal).\n"
+	"     -h, --help                  Print usage information and then exit.\n"
+	"     -t, --tokens                Instead of parsing and executing input, lex into tokens and "
+	"print the tokens.\n";
 
 char *dustbunny_program_name = NULL;
 
@@ -64,14 +64,12 @@ int main(int argc, char **argv) {
 	// "Export" the program name so other functions can use it.
 	dustbunny_program_name = dustbunny_state.program_name;
 
-	static struct option long_options[] = {{"version", no_argument, 0, 'v'},
-	                                       {"debug", no_argument, 0, 'd'},
-	                                       {"tokens", no_argument, 0, 't'},
-	                                       {"command", required_argument, 0, 'c'},
-	                                       {"help", no_argument, 0, 'h'}};
+	static struct option long_options[] = {
+		{"version", no_argument, 0, 'v'}, {"debug", no_argument, 0, 'd'},
+		{"tokens", no_argument, 0, 't'},  {"command", required_argument, 0, 'c'},
+		{"help", no_argument, 0, 'h'},    {"fish", no_argument, NULL, 1000}};
 
-	while ((dustbunny_state.opt = getopt_long(argc, argv, "vdtc:h", long_options, NULL)) !=
-	       -1) {
+	while ((dustbunny_state.opt = getopt_long(argc, argv, "vdtc:h", long_options, NULL)) != -1) {
 		switch (dustbunny_state.opt) {
 		case 'v': {
 			printf(dustbunny_version_info);
@@ -102,6 +100,11 @@ int main(int argc, char **argv) {
 			exit(EXIT_SUCCESS);
 			break;
 		}
+		case 1000: {
+			printf("ERROR: Dustbunny refuses to swim.\n");
+			exit(EXIT_FAILURE);
+			break;
+		}
 		}
 	}
 
@@ -115,45 +118,45 @@ int main(int argc, char **argv) {
 			break;
 		}
 
-		// Buffer for holding tokens from input.
-		Token **tokbuf = malloc(sizeof(Token *) * 128);
+		// Set up the Arena Allocator for the tokens
+		if (token_arena_init(64 * sizeof(Token))) {
+			printf("%s: Error initiliasing token arena (FATAL)\n", dustbunny_state.program_name);
+			return 1;
+		}
 
-		tokenise_input(tokbuf, 128, dustbunny_state.user_input);
+		TokenPtr *token_buffer = malloc(64 * sizeof(TokenPtr));
 
-		Token **processed = preprocess_tokens(tokbuf);
+		tokenise_input(token_buffer, 128, dustbunny_state.user_input);
+
+		TokenPtr *processed = preprocess_tokens(token_buffer);
 
 		if (dustbunny_state.print_only == true) {
 			printf("BEFORE PRE-PROCESSING:\n");
-			for (size_t idx = 0; tokbuf[idx] != NULL; ++idx) {
+			for (size_t idx = 0; token_buffer[idx].arena != NULL; ++idx) {
 				char typebuf[20];
-				Token *token = tokbuf[idx];
+				Token *token = arena_get_ptr(token_buffer[idx]);
 
 				if (token->type == TokenText) {
-					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
-					       token->value);
+					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token), token->value);
 				} else {
 					printf("\t%s()\n", token_type_as_str(typebuf, 20, token));
 				}
-
-				token_destroy(token);
 			}
 			printf("AFTER PRE-PROCESSING:\n");
-			for (size_t idx = 0; processed[idx] != NULL; ++idx) {
+			for (size_t idx = 0; processed[idx].arena != NULL; ++idx) {
 				char typebuf[20];
-				Token *token = processed[idx];
+				Token *token = arena_get_ptr(processed[idx]);
 
 				if (token->type == TokenText) {
-					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
-					       token->value);
+					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token), token->value);
 				} else {
 					printf("\t%s()\n", token_type_as_str(typebuf, 20, token));
 				}
-
-				token_destroy(token);
 			}
 		}
 
-		free(tokbuf);
+		free(token_buffer);
+		free(processed);
 		if (dustbunny_state.interactive_input == false) {
 			exit(EXIT_SUCCESS);
 		} else {

@@ -1,6 +1,7 @@
 #include <stdlib.h> // malloc()
 #include <string.h> // strlen()
 
+#include "arena.h"
 #include "debug.h"  // dustbunny_debug()
 #include "tokens.h" // Token
 
@@ -22,7 +23,7 @@ struct PreprocessorState {
 
 	size_t tokens_written;
 	size_t max_tokens;
-	Token **processed;
+	TokenPtr *processed;
 
 	char *tmp_text;
 };
@@ -102,7 +103,7 @@ static char *expand_string(char *str, int quoting) {
 }
 
 /// Take generated tokens and process them, returning new tokens.
-Token **preprocess_tokens(Token **tokens) {
+TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 	dustbunny_debug("preprocessing tokens");
 
 	struct PreprocessorState state;
@@ -110,7 +111,7 @@ Token **preprocess_tokens(Token **tokens) {
 	state.tokens_written = 0;
 
 	state.max_tokens = sizeof(Token *) * 128;
-	state.processed = malloc(state.max_tokens);
+	state.processed = malloc(state.max_tokens * sizeof(TokenPtr));
 
 	state.tmp_text = malloc(32);
 
@@ -120,9 +121,9 @@ Token **preprocess_tokens(Token **tokens) {
 	// 0 for no quotes, 1 for single quotes, 2 for double quotes.
 	state.in_quotes = NO_QUOTES;
 
-	while (*tokens) {
+	while ((*tokens).arena) {
 		if (state.tokens_written + 1 > state.max_tokens) {
-			Token **tmp = realloc(state.processed, state.max_tokens *= 2);
+			TokenPtr *tmp = realloc(state.processed, (state.max_tokens *= 2) * sizeof(TokenPtr));
 			if (!tmp) {
 				dustbunny_debug("Reallocation error");
 				free(state.processed);
@@ -133,7 +134,7 @@ Token **preprocess_tokens(Token **tokens) {
 			state.processed = tmp;
 			tmp = NULL;
 		}
-		Token *token = *tokens;
+		Token *token = ((Token *)arena_get_ptr(*tokens));
 		switch (token->type) {
 		// THESE TOKENS ARE DISCARED IN PREPROCESSING.
 		case TokenQuote: {
@@ -165,9 +166,9 @@ Token **preprocess_tokens(Token **tokens) {
 		case TokenSpace: {
 			dustbunny_debug("found space token");
 			if (state.in_quotes) {
-				char *even_more_temporary_text_buffer = malloc(
-				    strlen(state.tmp_text) +
-				    2); // +2 because strlen doesnt count the terminator character,
+				char *even_more_temporary_text_buffer =
+					malloc(strlen(state.tmp_text) +
+					       2); // +2 because strlen doesnt count the terminator character,
 				if (!even_more_temporary_text_buffer) { // which we need, and we are
 				                                        // also adding a character
 					dustbunny_debug("allocation error");
@@ -189,8 +190,7 @@ Token **preprocess_tokens(Token **tokens) {
 				even_more_temporary_text_buffer = NULL;
 				break;
 			} else if (state.tmp_text && state.tmp_text[0] != '\0') {
-				state.processed[state.tokens_written++] =
-				    token_new(TokenText, state.tmp_text);
+				state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
 				state.tmp_text[0] = '\0';
 			}
 			break;
@@ -210,12 +210,10 @@ Token **preprocess_tokens(Token **tokens) {
 		default: {
 			dustbunny_debug("other token, appending");
 			if (strlen(state.tmp_text) > 0) {
-				state.processed[state.tokens_written++] =
-				    token_new(TokenText, state.tmp_text);
+				state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
 				state.tmp_text[0] = '\0';
 			}
-			state.processed[state.tokens_written++] =
-			    token_new(token->type, token->value);
+			state.processed[state.tokens_written++] = token_new(token->type, token->value);
 		}
 		}
 		++tokens;
@@ -228,6 +226,6 @@ Token **preprocess_tokens(Token **tokens) {
 	}
 
 	free(state.tmp_text);
-	state.processed[state.tokens_written] = NULL;
+	state.processed[state.tokens_written] = (TokenPtr){NULL};
 	return state.processed;
 }

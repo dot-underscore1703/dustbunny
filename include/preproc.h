@@ -3,6 +3,6 @@
 
 #include "tokens.h"
 
-Token **preprocess_tokens(Token **tokens);
+TokenPtr *preprocess_tokens(TokenPtr *tokens);
 
 #endif

@@ -11,14 +11,6 @@
 #include "arena.h"
 #include "debug.h"
 
-typedef struct Token {
-	TokenType type;
-	char *value;
-	size_t val_len;
-} Token;
-
-typedef ArenaAlloc TokenPtr;
-
 static Arena token_arena;
 
 //
@@ -77,7 +69,7 @@ TokenPtr token_new(TokenType type, char *value) {
 }
 
 /// Get the type of the Token* passed to the function as a string. Useful for debugging.
-char *token_type_as_str(char *buffer, size_t buffer_len, TokenPtr token) {
+char *token_type_as_str(char *buffer, size_t buffer_len, Token *token) {
 	dustbunny_debug("getting token type as string");
 
 	// we dont malloc our own string here because if the user doesnt allocate it, they shouldnt
@@ -91,12 +83,12 @@ char *token_type_as_str(char *buffer, size_t buffer_len, TokenPtr token) {
 	}
 
 	// Check that token isnt null
-	if (token.arena == NULL) {
+	if (token == NULL) {
 		dustbunny_debug("token was null");
 		return NULL;
 	}
 
-	switch (((Token *)arena_get_ptr(token))->type) {
+	switch (token->type) {
 	case TokenText:
 		buffer = strcpy(buffer, "TokenText");
 		break;

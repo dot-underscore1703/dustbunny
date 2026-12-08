@@ -36,7 +36,7 @@ typedef struct {
 	bool success;
 } ArenaAllocResult;
 
-void *arena_get_ptr(ArenaAlloc src) { return (uint8_t *)(src.arena->data + src.offset); }
+static void *arena_get_ptr(ArenaAlloc src) { return (uint8_t *)(src.arena->data + src.offset); }
 
 ArenaResult arena_create(size_t size, size_t alignment);
 ArenaAllocResult arena_alloc(Arena *arena, size_t size);

@@ -6,14 +6,12 @@ cmake_minimum_required(VERSION 3.23)
 
 project(dustbunny LANGUAGES C)
 
-message(WARNING "Dustbunnys build system has been changed to HelpMake, please use 'hm -b' to build dustbunny.")
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-option(ENABLE_SANITIZERS "Enable memory sanitizers" ON)
+option(ENABLE_SANITIZERS "Enable memory sanitizers" OFF)
 
 if(ENABLE_SANITIZERS)
     add_compile_options(
@@ -37,6 +35,8 @@ add_executable(dustbunny
 	src/debug.c
 	src/variables.c
 	src/preproc.c
+	src/arena.c
+	src/parser.c
 )
 
 target_include_directories(dustbunny PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

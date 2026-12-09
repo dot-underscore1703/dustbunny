@@ -21,13 +21,13 @@ typedef enum {
 	TokenUnknown
 } TokenType;
 
-typedef struct Token {
-	TokenType type; // token type
-	char *value;    // string value for storing text derived from user input
-	size_t val_len; // the length of said text stored.
-} Token;
-
 typedef ArenaAlloc TokenPtr;
+
+typedef struct Token {
+	TokenType type;   // token type
+	ArenaAlloc value; // string value for storing text derived from user input
+	size_t val_len;   // the length of said text stored.
+} Token;
 
 int token_arena_init(size_t size);
 void token_arena_destroy();

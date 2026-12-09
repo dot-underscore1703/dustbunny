@@ -13,6 +13,17 @@
 
 static Arena token_arena;
 
+// safe strdup implementation
+static ArenaAllocResult token_arena_strdup(Arena *arena, const char *str) {
+	size_t len = strlen(str) + 1;
+	ArenaAllocResult copy = arena_alloc(arena, len);
+	if (!copy.success) return (ArenaAllocResult){0, false};
+
+	memcpy(arena_get_ptr(copy.alloc), str, len);
+
+	return copy;
+}
+
 //
 // TOKEN FUNCTIONS
 //
@@ -53,16 +64,17 @@ TokenPtr token_new(TokenType type, char *value) {
 	ptr->type = type;
 
 	if (value) {
-		char *tmp = strdup(value);
-		if (!value) {
-			dustbunny_debug("error duplicating strink for token value");
-		}
-		ptr->value = tmp;
-		ptr->val_len = strlen(value);
+		ArenaAllocResult tmp = token_arena_strdup(&token_arena, value);
+		// if the above reallocates the arena we have to refreash our ref to ptr
+		ptr = arena_get_ptr(new_token);
 
-		tmp = NULL;
+		if (!tmp.success) {
+			return (TokenPtr){NULL};
+		}
+		ptr->value = tmp.alloc;
+		ptr->val_len = strlen(value);
 	} else {
-		ptr->value = NULL;
+		ptr->value = (TokenPtr){NULL};
 		ptr->val_len = -1;
 	}
 	return new_token;

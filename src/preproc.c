@@ -199,9 +199,9 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 			dustbunny_debug("found text token");
 
 			if (state.in_quotes == SINGLE_QUOTES) {
-				state.tmp_text = add_and_realloc(state.tmp_text, token->value);
+				state.tmp_text = add_and_realloc(state.tmp_text, arena_get_ptr(token->value));
 			} else {
-				char *expanded_value = expand_string(token->value, state.in_quotes);
+				char *expanded_value = expand_string(arena_get_ptr(token->value), state.in_quotes);
 				state.tmp_text = add_and_realloc(state.tmp_text, expanded_value);
 				free(expanded_value);
 			}
@@ -213,7 +213,8 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 				state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
 				state.tmp_text[0] = '\0';
 			}
-			state.processed[state.tokens_written++] = token_new(token->type, token->value);
+			state.processed[state.tokens_written++] =
+				token_new(token->type, arena_get_ptr(token->value));
 		}
 		}
 		++tokens;

@@ -35,9 +35,16 @@ ArenaAllocResult arena_alloc(Arena *arena, size_t size) {
 	// This calculates the offset based on the alignment.
 	uint32_t offset = arena->used + alignment;
 
-	if (offset > arena->size || size > arena->size - offset)
-		// Out of bounds
-		return (ArenaAllocResult){NULL, false};
+	if (offset > arena->size || size > arena->size - offset) {
+		// Reallocate arena when requested data overflows the arena size
+		size_t new_size = arena->size;
+		while (new_size <= offset + size)
+			new_size *= 2;
+		void *tmp = realloc(arena->data, new_size);
+		if (!tmp) return (ArenaAllocResult){NULL};
+		arena->data = tmp;
+		tmp = NULL;
+	}
 
 	arena->used += size + alignment;
 	return (ArenaAllocResult){(ArenaAlloc){arena, offset}, true};

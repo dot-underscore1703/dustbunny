@@ -7,12 +7,12 @@
 
 /// Arena Allocator type
 typedef struct {
-	void *data; // We use void* instead of a specific type because we want to use this for both
-	            // tokens and AST nodes
 	size_t size;
 	size_t used;
 
 	size_t alignment; // Alignment should always be 8, but have this here incase it varies
+	void *data; // We use void* instead of a specific type because we want to use this for both
+	            // tokens and AST nodes
 } Arena;
 
 /// The type returned when allocating space to the Arena.

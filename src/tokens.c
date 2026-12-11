@@ -44,6 +44,11 @@ void token_arena_destroy() {
 	return;
 }
 
+void token_arena_clear() {
+	arena_clear(&token_arena);
+	return;
+}
+
 /// Create new token
 TokenPtr token_new(TokenType type, char *value) {
 	size_t token_size = sizeof(Token);

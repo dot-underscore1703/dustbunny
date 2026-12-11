@@ -31,6 +31,7 @@ typedef struct Token {
 
 int token_arena_init(size_t size);
 void token_arena_destroy();
+void token_arena_clear();
 
 TokenPtr token_new(TokenType type, char *value);
 

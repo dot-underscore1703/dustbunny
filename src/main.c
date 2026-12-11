@@ -107,6 +107,11 @@ int main(int argc, char **argv) {
 		}
 		}
 	}
+	// Set up the Arena Allocator for the tokens
+	if (token_arena_init(64 * sizeof(Token))) {
+		printf("%s: Error initiliasing token arena (FATAL)\n", dustbunny_state.program_name);
+		return 1;
+	}
 
 	for (;;) {
 		if (dustbunny_state.interactive_input == true) {
@@ -118,15 +123,12 @@ int main(int argc, char **argv) {
 			break;
 		}
 
-		// Set up the Arena Allocator for the tokens
-		if (token_arena_init(64 * sizeof(Token))) {
-			printf("%s: Error initiliasing token arena (FATAL)\n", dustbunny_state.program_name);
-			return 1;
-		}
+		// Clean arena before (re)use.
+		token_arena_clear();
 
 		TokenPtr *token_buffer = malloc(64 * sizeof(TokenPtr));
 
-		tokenise_input(token_buffer, 128, dustbunny_state.user_input);
+		// tokenise_input(token_buffer, 128, dustbunny_state.user_input);
 
 		TokenPtr *processed = preprocess_tokens(token_buffer);
 
@@ -155,6 +157,8 @@ int main(int argc, char **argv) {
 			}
 		}
 
+		// cleanup on exit
+		token_arena_destroy();
 		free(token_buffer);
 		free(processed);
 		if (dustbunny_state.interactive_input == false) {

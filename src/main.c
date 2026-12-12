@@ -127,6 +127,7 @@ int main(int argc, char **argv) {
 		token_arena_clear();
 
 		TokenPtr *token_buffer = malloc(64 * sizeof(TokenPtr));
+		tokenise_input(token_buffer, 64, dustbunny_state.user_input);
 
 		// tokenise_input(token_buffer, 128, dustbunny_state.user_input);
 
@@ -139,7 +140,8 @@ int main(int argc, char **argv) {
 				Token *token = arena_get_ptr(token_buffer[idx]);
 
 				if (token->type == TokenText) {
-					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token), token->value);
+					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
+					       (char *)arena_get_ptr(token->value));
 				} else {
 					printf("\t%s()\n", token_type_as_str(typebuf, 20, token));
 				}
@@ -150,7 +152,8 @@ int main(int argc, char **argv) {
 				Token *token = arena_get_ptr(processed[idx]);
 
 				if (token->type == TokenText) {
-					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token), token->value);
+					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
+					       (char *)arena_get_ptr(token->value));
 				} else {
 					printf("\t%s()\n", token_type_as_str(typebuf, 20, token));
 				}
@@ -158,7 +161,6 @@ int main(int argc, char **argv) {
 		}
 
 		// cleanup on exit
-		token_arena_destroy();
 		free(token_buffer);
 		free(processed);
 		if (dustbunny_state.interactive_input == false) {
@@ -168,6 +170,7 @@ int main(int argc, char **argv) {
 			dustbunny_state.user_input = NULL;
 		}
 	}
+	token_arena_destroy();
 
 	fprintf(stderr, "%s: goodbye!\n", dustbunny_program_name);
 

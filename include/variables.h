@@ -1,10 +1,13 @@
 #ifndef VARIABLES_H
 #define VARIABLES_H
 
-void init_shellenv();
-int add_shellvar(char *key, char *value, int overwrite);
-int rem_shellvar(char *key);
-int export_shellvar(char *key);
-char *get_shellvar(char *key);
+#include <stdbool.h>
+#include <stddef.h>
+
+void shellvar_init(char **envp, size_t size);
+int shellvar_add(char *key, char *value, bool overwrite);
+int shellvar_remove(char *key);
+int shellvar_export(char *key);
+char *shellvar_get(char *key);
 
 #endif

@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "dustbunny.h"
+#include "variables.h"
 #include "version.h"
 
 static size_t get_argc(char **argv) {
@@ -75,8 +76,7 @@ int builtins_help(char **argv) {
 
 	       DUSTBUNNY_RELEASE_YEAR,
 
-	       __DATE__, __TIME__
-	);
+	       __DATE__, __TIME__);
 
 	return 0;
 }
@@ -88,21 +88,21 @@ int builtins_cd(char **argv) {
 		if (get_argc(argv) > 2) {
 			fprintf(stderr, "%s: Too many arguments\n", dustbunny_program_name);
 		} else {
-			char *old_pwd = getenv("PWD");
+			char *old_pwd = shellvar_get("PWD");
 
 			char *path;
 			if (strcmp("-", argv[1]) == 0) {
-				path = getenv("OLDPWD");
+				path = shellvar_get("OLDPWD");
 			} else {
 				path = argv[1];
 			}
 			if (chdir(path) != 0) {
 				perror("dustbunny: chdir");
 			} else {
-				if (setenv("PWD", path, 1)) {
+				if (shellvar_add("PWD", path, true)) {
 					perror("dustbunny: cd:");
 				}
-				if (setenv("OLDPWD", old_pwd, 1)) {
+				if (shellvar_add("OLDPWD", old_pwd, true)) {
 					perror("dustbunny: cd:");
 				}
 
@@ -114,14 +114,14 @@ int builtins_cd(char **argv) {
 	if (get_argc(argv) > 1) {
 		fprintf(stderr, "%s: Too many arguments\n", dustbunny_program_name);
 	} else {
-		char *old_pwd = getenv("PWD");
+		char *old_pwd = shellvar_get("PWD");
 		if (chdir(argv[0]) != 0) {
 			perror("dustbunny: chdir");
 		} else {
-			if (setenv("PWD", argv[1], 1)) {
+			if (shellvar_add("PWD", argv[1], true)) {
 				perror("dustbunny: cd:");
 			}
-			if (setenv("OLD_PWD", old_pwd, 1)) {
+			if (shellvar_add("OLD_PWD", old_pwd, true)) {
 				perror("dustbunny: cd:");
 			}
 			printf("%s: new working dir: '%s'\n", dustbunny_program_name, argv[0]);
@@ -169,7 +169,8 @@ int builtins_export(char **argv) {
 	char *env_name = argv[1];
 	char *env_value = equals + 1;
 
-	setenv(env_name, env_value, 1);
+	shellvar_add(env_name, env_value, true);
+	shellvar_export(env_name);
 
 	return 0;
 }

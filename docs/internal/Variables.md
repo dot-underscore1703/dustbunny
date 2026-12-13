@@ -4,7 +4,8 @@
 typedef struct ShellVariable {
 	char *key;
 	char *value;
-	uint8_t exported;
+	bool exported;
+	bool zombie;
 } ShellVariable;
 ```
 Shell variables in Dustbunny are stored in these structs.
@@ -15,24 +16,32 @@ Shell variables in Dustbunny are stored in these structs.
 - exported
 	An exported variable is a variable that will be passed to the shells child processes.
 	It is stored as an integer, where 0 means it is not exported and stays local to the shell, and 1 means its exported and will be passed on.
+- zombie
+	If a collission occurs when inserting a variable, the way we resolve this is by simply moving where the variable is.
+	E.g if we hash the key to index 10 but 10 is taken, move to 11, or 12 if 11 is also taken.
+	Now if we just nullify 10 when we remove it, any variable stored at an offset because of a collission is lost because the program will think that space is just empty.
+	To solve this we add a 'zombie' boolean that will tell us if the variable has been removed.
+	Zombie variables can be overwritten however can not be used. Distincting between normal variables and zombie variables instead of nullifying them makes it possible to find variables stored at offsets in the case of collissions.
 
 Variables are stored in a hashmap with the hashing function being FNV-1a.
-## Variable operation
-### init_shellenv
+## Variable operations
+### shellvar_init
 ```c
-void init_shellenv(char **envp)
+int shellvar_init(char **envp, size_t size)
 ```
-init_shellenv: Allocate space for the shell environment and import environment variables. 
-Takes a char**.
+shellvar_init: Allocate space for the shell environment and import environment variables. 
+Takes a char** and a size_t.
 The envp parameter is the environment pointer that carries the environment variables passed to the program, and is given to the main function as a parameter.
+The size parameter is the size of the initial environment size. E.g a size of 128 makes space for 128 variables.
 
-init_shellenv will allocate memory for the shell variables and import all the environment variables passed via the envp parameter to the shell environment.
+init_shellenv will create an arena for arena allocation to store shell variables, allocate memory (on the heap) for the shell variable pointers and import all the environment variables passed via the envp parameter to the shell environment.
 
-Returns nothing.
+Returns 0 on success, 1 on failure.
+Fails when creating an arena fails, or when arena allocation fails. 
 
 ### add_shellvar
 ```c
-int add_shellvar(char *key, char* value, uint8_t overwrite, uint8_t export)
+int shellvar_add(char *key, char* value, bool overwrite, bool export)
 ```
 add_shellvar: Add a shell variable to the environment, hash the key and store it.
 Takes a char*, char*, uint8_t and a uint8_t in that order.
@@ -52,7 +61,7 @@ Fails if the internal insert_key function call fails.
 
 ### export_shellvar
 ```c
-int export_shellvar(char *key)
+int shellvar_export(char *key)
 ```
 export_shellvar: Sets shell variables to exported state
 Takes a char*
@@ -66,7 +75,7 @@ Fails if either of the internal find_slot or export_key functions fail.
 
 ### rem_shellvar
 ```c
-int rem_shellvar(char *key)
+int shellvar_remove(char *key)
 ```
 remove_shellvar: remove a shell variable
 Takes a char*
@@ -81,7 +90,7 @@ Fails if the internal remove_key function call returns 1.
 
 ### get_shellvar
 ```c
-char *get_shellvar(char *key)
+char *shellvar_get(char *key)
 ```
 get_shellvar: Get the value of a shell variable.
 Takes a char*

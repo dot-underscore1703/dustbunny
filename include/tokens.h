@@ -5,20 +5,20 @@
 #include <stdlib.h>
 
 typedef enum {
-	TokenText,
-	TokenQuote,
-	TokenDblQuote,
-	TokenNewline,
-	TokenSpace,
-	TokenSemicolon,
-	TokenPipe,
-	TokenDblPipe,
-	TokenBracketIn,
-	TokenBracketOut,
-	TokenEquals,
-	TokenAmpersand,
-	TokenDblAmpersand,
-	TokenUnknown
+	TOKEN_TEXT,
+	TOKEN_QUOTE,
+	TOKEN_DBLQUOTE,
+	TOKEN_NEWLINE,
+	TOKEN_SPACE,
+	TOKEN_SEMICOLON,
+	TOKEN_PIPE,
+	TOKEN_DBLPIPE,
+	TOKEN_BRACKETIN,
+	TOKEN_BRACKETOUT,
+	TOKEN_EQUALS,
+	TOKEN_AMPERSAND,
+	TOKEN_DBLAMPERSAND,
+	TOKEN_UNKNOWN
 } TokenType;
 
 typedef ArenaAlloc TokenPtr;

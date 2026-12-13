@@ -106,43 +106,43 @@ char *token_type_as_str(char *buffer, size_t buffer_len, Token *token) {
 	}
 
 	switch (token->type) {
-	case TokenText:
+	case TOKEN_TEXT:
 		buffer = strcpy(buffer, "TokenText");
 		break;
-	case TokenQuote:
+	case TOKEN_QUOTE:
 		buffer = strcpy(buffer, "TokenQuote");
 		break;
-	case TokenDblQuote:
+	case TOKEN_DBLQUOTE:
 		buffer = strcpy(buffer, "TokenDblQuote");
 		break;
-	case TokenNewline:
+	case TOKEN_NEWLINE:
 		buffer = strcpy(buffer, "TokenNewline");
 		break;
-	case TokenSpace:
+	case TOKEN_SPACE:
 		buffer = strcpy(buffer, "TokenSpace");
 		break;
-	case TokenSemicolon:
+	case TOKEN_SEMICOLON:
 		buffer = strcpy(buffer, "TokenSemicolon");
 		break;
-	case TokenPipe:
+	case TOKEN_PIPE:
 		buffer = strcpy(buffer, "TokenPipe");
 		break;
-	case TokenDblPipe:
+	case TOKEN_DBLPIPE:
 		buffer = strcpy(buffer, "TokenDblPipe");
 		break;
-	case TokenBracketIn:
+	case TOKEN_BRACKETIN:
 		buffer = strcpy(buffer, "TokenBracketIn");
 		break;
-	case TokenBracketOut:
+	case TOKEN_BRACKETOUT:
 		buffer = strcpy(buffer, "TokenBracketOut");
 		break;
-	case TokenEquals:
+	case TOKEN_EQUALS:
 		buffer = strcpy(buffer, "TokenEquals");
 		break;
-	case TokenAmpersand:
+	case TOKEN_AMPERSAND:
 		buffer = strcpy(buffer, "TokenAmpersand");
 		break;
-	case TokenDblAmpersand:
+	case TOKEN_DBLAMPERSAND:
 		buffer = strcpy(buffer, "TokenDblAmpersand");
 		break;
 	default:

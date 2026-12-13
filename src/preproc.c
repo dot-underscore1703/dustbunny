@@ -137,7 +137,7 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 		Token *token = ((Token *)arena_get_ptr(*tokens));
 		switch (token->type) {
 		// THESE TOKENS ARE DISCARED IN PREPROCESSING.
-		case TokenQuote: {
+		case TOKEN_QUOTE: {
 			dustbunny_debug("found quote token");
 			if (state.in_quotes == SINGLE_QUOTES) {
 				state.in_quotes = NO_QUOTES;
@@ -150,7 +150,7 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 
 			break;
 		}
-		case TokenDblQuote: {
+		case TOKEN_DBLQUOTE: {
 			dustbunny_debug("found dblquote token");
 			if (state.in_quotes == DOUBLE_QUOTES) {
 				state.in_quotes = NO_QUOTES;
@@ -163,7 +163,7 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 			break;
 		}
 		// THESE TOKENS ARE DISCARED IN PREPROCESSING.
-		case TokenSpace: {
+		case TOKEN_SPACE: {
 			dustbunny_debug("found space token");
 			if (state.in_quotes) {
 				char *even_more_temporary_text_buffer =
@@ -190,12 +190,12 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 				even_more_temporary_text_buffer = NULL;
 				break;
 			} else if (state.tmp_text && state.tmp_text[0] != '\0') {
-				state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
+				state.processed[state.tokens_written++] = token_new(TOKEN_TEXT, state.tmp_text);
 				state.tmp_text[0] = '\0';
 			}
 			break;
 		}
-		case TokenText: {
+		case TOKEN_TEXT: {
 			dustbunny_debug("found text token");
 
 			if (state.in_quotes == SINGLE_QUOTES) {
@@ -210,7 +210,7 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 		default: {
 			dustbunny_debug("other token, appending");
 			if (strlen(state.tmp_text) > 0) {
-				state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
+				state.processed[state.tokens_written++] = token_new(TOKEN_TEXT, state.tmp_text);
 				state.tmp_text[0] = '\0';
 			}
 			state.processed[state.tokens_written++] =
@@ -223,7 +223,7 @@ TokenPtr *preprocess_tokens(TokenPtr *tokens) {
 	if (tmp_text_len > 0) {
 		state.tmp_text[tmp_text_len] = '\0';
 		dustbunny_debug("cleaning up unprocessed text");
-		state.processed[state.tokens_written++] = token_new(TokenText, state.tmp_text);
+		state.processed[state.tokens_written++] = token_new(TOKEN_TEXT, state.tmp_text);
 	}
 
 	free(state.tmp_text);

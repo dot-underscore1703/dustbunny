@@ -60,7 +60,7 @@ static void finalise_and_write_token(struct LexerState *state, TokenPtr *token_b
 	// null-terminate token and write to list
 	write_and_realloc(state, '\0');
 
-	token_buffer[state->tokens_written++] = token_new(TokenText, state->tmp_text_buf);
+	token_buffer[state->tokens_written++] = token_new(TOKEN_TEXT, state->tmp_text_buf);
 
 	// clean up and reset temporaries to be reused.
 	state->tmp_text_size = 32;
@@ -114,8 +114,8 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 			}
 			if (state.tokens_written > 0 && token_buffer[state.tokens_written - 1].arena != NULL &&
 			    ((Token *)arena_get_ptr(token_buffer[state.tokens_written - 1]))->type !=
-			        TokenSpace) {
-				token_buffer[state.tokens_written++] = token_new(TokenSpace, NULL);
+			        TOKEN_SPACE) {
+				token_buffer[state.tokens_written++] = token_new(TOKEN_SPACE, NULL);
 			}
 			break;
 		}
@@ -126,7 +126,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 				finalise_and_write_token(&state, token_buffer);
 			}
 
-			token_buffer[state.tokens_written++] = token_new(TokenNewline, NULL);
+			token_buffer[state.tokens_written++] = token_new(TOKEN_NEWLINE, NULL);
 			break;
 		}
 		case '\'': {
@@ -145,7 +145,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 				finalise_and_write_token(&state, token_buffer);
 			}
 
-			token_buffer[state.tokens_written++] = token_new(TokenQuote, NULL);
+			token_buffer[state.tokens_written++] = token_new(TOKEN_QUOTE, NULL);
 
 			break;
 		}
@@ -165,7 +165,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 				finalise_and_write_token(&state, token_buffer);
 			}
 
-			token_buffer[state.tokens_written++] = token_new(TokenDblQuote, NULL);
+			token_buffer[state.tokens_written++] = token_new(TOKEN_DBLQUOTE, NULL);
 
 			break;
 		}
@@ -201,10 +201,10 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 
 			// two consecutive pipes has its own token
 			if (input[idx + 1] == '|') {
-				token_buffer[state.tokens_written++] = token_new(TokenDblPipe, NULL);
+				token_buffer[state.tokens_written++] = token_new(TOKEN_DBLPIPE, NULL);
 				++idx;
 			} else {
-				token_buffer[state.tokens_written++] = token_new(TokenPipe, NULL);
+				token_buffer[state.tokens_written++] = token_new(TOKEN_PIPE, NULL);
 			}
 
 			state.first_token = 0;
@@ -221,7 +221,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 				finalise_and_write_token(&state, token_buffer);
 			}
 
-			token_buffer[state.tokens_written++] = token_new(TokenBracketIn, NULL);
+			token_buffer[state.tokens_written++] = token_new(TOKEN_BRACKETIN, NULL);
 
 			state.first_token = 0;
 			break;
@@ -237,7 +237,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 				finalise_and_write_token(&state, token_buffer);
 			}
 
-			token_buffer[state.tokens_written++] = token_new(TokenBracketOut, NULL);
+			token_buffer[state.tokens_written++] = token_new(TOKEN_BRACKETOUT, NULL);
 
 			state.first_token = 0;
 			break;
@@ -252,7 +252,7 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 			if (state.first_token) {
 				finalise_and_write_token(&state, token_buffer);
 
-				token_buffer[state.tokens_written++] = token_new(TokenEquals, NULL);
+				token_buffer[state.tokens_written++] = token_new(TOKEN_EQUALS, NULL);
 				state.first_token = 0;
 			} else {
 				write_and_realloc(&state, '=');
@@ -271,10 +271,10 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 
 			// two consecutive ampersands has its own token
 			if (input[idx + 1] == '&') {
-				token_buffer[state.tokens_written++] = token_new(TokenDblAmpersand, NULL);
+				token_buffer[state.tokens_written++] = token_new(TOKEN_DBLAMPERSAND, NULL);
 				++idx;
 			} else {
-				token_buffer[state.tokens_written++] = token_new(TokenAmpersand, NULL);
+				token_buffer[state.tokens_written++] = token_new(TOKEN_AMPERSAND, NULL);
 			}
 
 			state.first_token = 0;

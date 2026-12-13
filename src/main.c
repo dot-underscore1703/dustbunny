@@ -160,7 +160,7 @@ int main(int argc, char **argv, char **envp) {
 				char typebuf[20];
 				Token *token = arena_get_ptr(token_buffer[idx]);
 
-				if (token->type == TokenText) {
+				if (token->type == TOKEN_TEXT) {
 					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
 					       (char *)arena_get_ptr(token->value));
 				} else {
@@ -172,7 +172,7 @@ int main(int argc, char **argv, char **envp) {
 				char typebuf[20];
 				Token *token = arena_get_ptr(processed[idx]);
 
-				if (token->type == TokenText) {
+				if (token->type == TOKEN_TEXT) {
 					printf("\t%s(%s)\n", token_type_as_str(typebuf, 20, token),
 					       (char *)arena_get_ptr(token->value));
 				} else {

@@ -14,11 +14,13 @@
 #include "arena.h"
 #include "debug.h" // is_debug, dustbunny_debug()
 #include "dustbunny.h"
-#include "lexer.h"
-#include "nodes.h" // Node
-#include "preproc.h"
+#include "lexer.h"   // tokenise_input()
+#include "nodes.h"   // Node
+#include "preproc.h" // preprocess_tokens()
 #include "tokens.h"  // Token
+#include "variables.h"
 #include "version.h" // DUSTBUNNY_VERSION_XXXXX
+
 // #include "parser.h"
 // #include "interpreter.h"
 
@@ -26,13 +28,13 @@
 // https://github.com/dot-underscore1703/dustbunny
 
 struct ShellState {
-	char *program_name; // Store the name the program was invoked with.
-	bool print_only;    // If true, print the list of tokens instead of parsing/executing them.
-
-	int opt;                // Store arg parsing option.
-	bool interactive_input; // Are we reading user input or has our command been passed via args?
-
 	char *user_input; // Read user input into this variable.
+
+	int opt; // Store arg parsing option.
+
+	bool interactive_input; // Are we reading user input or has our command been passed via args?
+	bool print_tokens_only; // If true, print the list of tokens instead of parsing/executing them.
+	bool print_variables_only;
 };
 
 const char *dustbunny_version_info =
@@ -53,23 +55,26 @@ const char *dustbunny_usage =
 	"will clutter terminal).\n"
 	"     -h, --help                  Print usage information and then exit.\n"
 	"     -t, --tokens                Instead of parsing and executing input, lex into tokens and "
-	"print the tokens.\n";
+	"print the tokens.\n"
+	"     -V, --variables             Print the variables given to dustbunny after processing "
+	"them.";
 
 char *dustbunny_program_name = NULL;
 
 /// The entry point of program. Self explainable.
-int main(int argc, char **argv) {
-	struct ShellState dustbunny_state = {argv[0], false, 0, true, NULL};
+int main(int argc, char **argv, char **envp) {
+	struct ShellState dustbunny_state = {NULL, 0, true, false, false};
 
 	// "Export" the program name so other functions can use it.
-	dustbunny_program_name = dustbunny_state.program_name;
+	dustbunny_program_name = argv[0];
 
 	static struct option long_options[] = {
-		{"version", no_argument, 0, 'v'}, {"debug", no_argument, 0, 'd'},
-		{"tokens", no_argument, 0, 't'},  {"command", required_argument, 0, 'c'},
-		{"help", no_argument, 0, 'h'},    {"fish", no_argument, NULL, 1000}};
+		{"version", no_argument, 0, 'v'},  {"debug", no_argument, 0, 'd'},
+		{"tokens", no_argument, 0, 't'},   {"command", required_argument, 0, 'c'},
+		{"help", no_argument, 0, 'h'},     {"fish", no_argument, NULL, 1000},
+		{"variables", no_argument, 0, 'V'}};
 
-	while ((dustbunny_state.opt = getopt_long(argc, argv, "vdtc:h", long_options, NULL)) != -1) {
+	while ((dustbunny_state.opt = getopt_long(argc, argv, "Vvdtc:h", long_options, NULL)) != -1) {
 		switch (dustbunny_state.opt) {
 		case 'v': {
 			printf(dustbunny_version_info);
@@ -82,7 +87,7 @@ int main(int argc, char **argv) {
 			break;
 		}
 		case 't': {
-			dustbunny_state.print_only = true;
+			dustbunny_state.print_tokens_only = true;
 			dustbunny_debug("show tokens only activated with -t");
 			break;
 		}
@@ -100,6 +105,11 @@ int main(int argc, char **argv) {
 			exit(EXIT_SUCCESS);
 			break;
 		}
+		case 'V': {
+			dustbunny_state.print_variables_only = true;
+			dustbunny_debug("show variables only activated with -V");
+			break;
+		}
 		case 1000: {
 			printf("ERROR: Dustbunny refuses to swim.\n");
 			exit(EXIT_FAILURE);
@@ -109,11 +119,22 @@ int main(int argc, char **argv) {
 	}
 	// Set up the Arena Allocator for the tokens
 	if (token_arena_init(64 * sizeof(Token))) {
-		printf("%s: Error initiliasing token arena (FATAL)\n", dustbunny_state.program_name);
+		printf("%s: Error initiliasing token arena (FATAL)\n", dustbunny_program_name);
 		return 1;
 	}
 
+	// Insert all the variables into dustbunny
+	shellvar_init(envp, 128);
+
 	for (;;) {
+		if (dustbunny_state.print_variables_only == true) {
+			for (size_t i = 0; envp[i] != NULL; ++i) {
+				char *key = strtok(envp[i], "=");
+				printf("%s=%s\n", key, shellvar_get(key));
+			}
+			exit(EXIT_SUCCESS);
+		}
+
 		if (dustbunny_state.interactive_input == true) {
 			dustbunny_state.user_input = readline(": ");
 		}
@@ -133,7 +154,7 @@ int main(int argc, char **argv) {
 
 		TokenPtr *processed = preprocess_tokens(token_buffer);
 
-		if (dustbunny_state.print_only == true) {
+		if (dustbunny_state.print_tokens_only == true) {
 			printf("BEFORE PRE-PROCESSING:\n");
 			for (size_t idx = 0; token_buffer[idx].arena != NULL; ++idx) {
 				char typebuf[20];

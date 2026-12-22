@@ -1,37 +1,55 @@
 #ifndef NODES_H
 #define NODES_H
 
-#include <stdlib.h>
+#include "arena.h"
+#include "tokens.h"
 
 typedef enum NodeType {
-	NodeRoot,
-	NodeCommand,
-	NodeArg,
-	NodeFile,
-	NodePipe,
-	NodeRedirectTo,
-	NodeRedirectFrom,
+	NODE_CMD,
+	NODE_PIPE,
+	NODE_REDIRECTIN,
+	NODE_REDIRECTOUT,
+	NODE_AND,
+	NODE_OR,
 
-	NodeSendToBackground,
-	NodeExecuteOnSuccess,
-	NodeExecuteOnFailure
+	NODE_WTF,
 } NodeType;
+
+typedef enum RedirType { REDIR_IN, REDIR_OUT, REDIR_APPEND } RedirType;
+
+typedef ArenaAlloc NodePtr;
+
+typedef struct Redir {
+	RedirType type;
+	int fd;
+	char *target;
+} Redir;
 
 typedef struct Node {
 	NodeType type;
 
-	struct Node *parent;
-	size_t parent_idx;
+	union {
+		struct {
+			NodePtr *redirections;
+			int redirect_count;
 
-	struct Node **children;
-	size_t children_amt;
+			char **argv;
+			int argc;
+		} command;
 
-	char *value;
+		struct {
+			NodePtr lhs;
+			NodePtr rhs;
+		} binop;
+	};
 } Node;
 
-Node *node_new(NodeType type, char *value);
-void node_destroy(Node *node);
-void node_adopt(Node *parent, Node *child);
-void node_disown(Node *child);
+void assign_node_arena(Arena a);
+
+NodePtr create_command(char **argv);
+void command_add_redirection(NodePtr n, RedirType type, int fd, char *target);
+NodePtr create_binop(NodeType type, NodePtr lhs, NodePtr rhs);
+NodeType get_type(Token tok);
+char *get_type_str(Node node);
 
 #endif

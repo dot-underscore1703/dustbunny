@@ -1,164 +1,121 @@
-// =====================
-// NODES.C - NO D'E TREE
-// =====================
-
-// Coming from Github? The documentation for the functions and types declared in this file is in
-// docs/Nodes.md
-
+#include "nodes.h"
+#include "arena.h"
 #include "debug.h"
-#include <stdio.h>
-#include <stdlib.h>
+#include "tokens.h"
 
-#define MAX_CHILDREN 128 // Will decrease when reallocation is implemented for nodes
+#define NULL_NODEPTR (NodePtr){NULL, -1, -1}
 
-/// Types for nodes. Each node has a type, which tells the interpreter how to use it and its
-/// children.
-typedef enum NodeType {
-	NodeRoot,
-	NodeCommand,
-	NodeArg, // echo
-	NodeFile,
-	NodePipe,         // |
-	NodeRedirectTo,   // >
-	NodeRedirectFrom, // <
+Arena node_arena;
 
-	NodeSendToBackground, // &
-	NodeExecuteOnSuccess, // &&
-	NodeExecuteOnFailure  // ||
-} NodeType;
+void assign_node_arena(Arena a) { node_arena = a; }
 
-/// The node type. The AST node tree is comprised of these types. Every node should have a parent
-/// except for the Root node, and every node should have a child except for the Text node.
-typedef struct Node {
-	NodeType type;
-
-	struct Node *parent;
-	size_t parent_idx;
-
-	struct Node **children;
-	size_t children_amt;
-
-	char *value;
-} Node;
-
-/// Create a new node with the node type and its value, if applicable.
-Node *node_new(NodeType type, char *value) {
-	size_t node_size = sizeof(Node);
-
-	dustbunny_debug("creating new node with size of %zu", node_size);
-	Node *node = malloc(node_size);
-
-	if (!node) {
-		// no memory left, you're probably fucked
-		dustbunny_debug("failed to allocate space for node");
-		return NULL;
+static NodePtr make_node() {
+	ArenaAllocResult result = arena_alloc(&node_arena, sizeof(Node));
+	if (!result.success) {
+		return NULL_NODEPTR;
 	}
 
-	node->type = type;
-	node->value = value;
+	return result.alloc;
+}
 
-	// to be assigned to node->children
-	Node **tmp_children = malloc(sizeof(Node *) * MAX_CHILDREN);
-
-	// We made a temporary so we can do this check before assigning to the node
-	if (!tmp_children) {
-		dustbunny_debug("failed to allocate space for node children");
-		return NULL;
+NodePtr create_command(char **argv) {
+	NodePtr node = make_node();
+	if (!node.arena) {
+		dustbunny_debug("failure creating command node");
+		return NULL_NODEPTR;
 	}
 
-	// We dont need the temporary after the check, since it succeeded we can give it to the node
-	// and get rid of the pointer.
-	node->children = tmp_children;
-	tmp_children = NULL;
+	Node *ptr = arena_get_ptr(node);
+
+	ArenaAllocResult result = arena_alloc(&node_arena, sizeof(NodePtr));
+	if (!result.success) {
+		dustbunny_debug("failure allocating arena space for command node redirections");
+		return NULL_NODEPTR;
+	}
+
+	ArenaAlloc redirections = result.alloc;
+
+	int i = 0;
+	while (argv[i])
+		++i;
+
+	ptr->type = NODE_CMD;
+	ptr->command.argv = argv;
+	ptr->command.argc = i;
+	ptr->command.redirect_count = 0;
+
+	// we'll take this weird mixing of heap and arena allocation and move it to arena only when i
+	// figure out exactly how to design that
+	ptr->command.redirections =
+		malloc(sizeof(NodePtr) *
+		       4); // I really don't know how many redirections to expect but we will start with 4
 
 	return node;
 }
 
-/// Destroy the node at the provided pointer and free its fields.
-int node_destroy(Node *node) {
-	dustbunny_debug("destroying node");
+void command_add_redirection(NodePtr n, RedirType type, int fd, char *target) {
+	Node *ptr = arena_get_ptr(n);
 
-	// hopefully the node we a are destroying actually exists.
-	if (!node) {
-		dustbunny_debug("...but nobody came");
-		return 1;
+	ArenaAllocResult result = arena_alloc(&node_arena, sizeof(Redir));
+	if (!result.success) {
+		dustbunny_debug("failure allocating space for redirection");
 	}
 
-	// === I haven't checked that this works yet, its a bit confusing ;-; but it'll be fixed ===
+	NodePtr redir = result.alloc;
 
-	// Free the fields first so we dont get dangly variables with no pointer causing a memory
-	// leak node->type should go out of scope.
-	free(node->value);
-
-	// there is probably a better way to do this but iteratively should work for now.
-	for (size_t i = 0; i < node->children_amt; ++i) {
-		if (node_destroy(node->children[i]) == 1) {
-			dustbunny_debug("failed to destroy child, %i", i);
-		}
-	}
-
-	// The root node shouldn't be destroyed so hopefully this works.
-
-	node->parent->children[node->parent_idx] =
-	    NULL; // parent_idx should hold where the pointer is in the parents children field
-
-	--node->parent->children_amt;
-
-	node->parent = NULL;
-
-	// we are done
-	free(node);
-
-	return 0;
+	ptr->command.redirections[ptr->command.redirect_count++] = redir;
 }
 
-/// Add the child node provided to the parent nodes children.
-int node_adopt(Node *parent, Node *child) {
-	dustbunny_debug("adopting node");
-
-	// We want to know both the child and parent actually exist.
-	if (!parent) {
-		dustbunny_debug("the parent is null");
-		return 1;
-	}
-	if (!child) {
-		dustbunny_debug("the child is null");
-		return 2;
+NodePtr create_binop(NodeType type, NodePtr lhs, NodePtr rhs) {
+	NodePtr node = make_node();
+	if (!node.arena) {
+		dustbunny_debug("failure creating binop node");
+		return NULL_NODEPTR;
 	}
 
-	// This code is really funny, and probably not that good.
+	Node *ptr = arena_get_ptr(node);
 
-	// most of this is smelly pointer work (EWWW) and just counters.
-	// bare with me here, cant wait to have to find the segfault that only happens once in a
-	// blue moon
-	parent->children[parent->children_amt] =
-	    child; // give the parent a pointer to the child so the
-	           // parent can identify its children in parsing
+	ptr->type = type;
+	ptr->binop.lhs = lhs;
+	ptr->binop.rhs = rhs;
 
-	child->parent = parent; // give the child a pointer to the parent so the child can modify
-	                        // the parent if needed (like when disowning)
-
-	child->parent_idx = parent->children_amt++; // the child has to store WHERE it is. This will
-	                                            // also increment the parents children_amt field
-	                                            // for the next child that will be adopted.
-
-	return 0;
+	return node;
 }
 
-/// Disown the child provided from the parent node. The parent node will be found automatically, so
-/// no need to provide a pointer to one.
-int node_disown(Node *child) {
-	dustbunny_debug("disowning node");
-
-	if (!child) {
-		dustbunny_debug("the child does not exist");
-		return 1;
+NodeType get_type(Token tok) {
+	switch (tok.type) {
+	case TOKEN_TEXT:
+		return NODE_CMD;
+	case TOKEN_DBLAMPERSAND:
+		return NODE_AND;
+	case TOKEN_DBLPIPE:
+		return NODE_OR;
+	case TOKEN_PIPE:
+		return NODE_PIPE;
+	case TOKEN_BRACKETIN:
+		return NODE_REDIRECTIN;
+	case TOKEN_BRACKETOUT:
+		return NODE_REDIRECTOUT;
+	default:
+		return NODE_WTF;
 	}
+}
 
-	child->parent->children[child->parent->children_amt] = NULL;
-
-	--child->parent->children_amt;
-
-	child->parent = NULL;
-	return 0;
+char *get_type_str(Node node) {
+	switch (node.type) {
+	case NODE_AND:
+		return "NODE_AND";
+	case NODE_OR:
+		return "NODE_OR";
+	case NODE_CMD:
+		return "NODE_CMD";
+	case NODE_PIPE:
+		return "NODE_PIPE";
+	case NODE_REDIRECTIN:
+		return "NODE_REDIRECTIN";
+	case NODE_REDIRECTOUT:
+		return "NODE_REDIRECTOUT";
+	case NODE_WTF:
+		return "NODE_WTF";
+	}
 }

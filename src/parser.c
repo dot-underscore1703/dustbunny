@@ -1,80 +1,46 @@
+#include <stdio.h>
+#include <string.h>
+
 #include "arena.h"
 #include "debug.h"
+#include "nodes.h"
 #include "tokens.h"
 
-typedef enum NodeType {
-	NODE_ARG,
-	NODE_PIPE,
-	NODE_REDIRECTIN,
-	NODE_REDIRECTOUT,
-	NODE_AND,
-	NODE_OR,
+#define NULL_NODEPTR (NodePtr){NULL, -1, -1}
 
-	NODE_WTF,
-} NodeType;
-
-struct binding_powers {
-	int left;
-	int right;
-};
-static const struct binding_powers binding_table[] = {
-	[TOKEN_DBLPIPE] = {10, 11},   [TOKEN_DBLAMPERSAND] = {10, 11}, [TOKEN_PIPE] = {20, 21},
-	[TOKEN_BRACKETIN] = {30, 31}, [TOKEN_BRACKETOUT] = {30, 31},   [TOKEN_TEXT] = {40, 41},
-};
-
-typedef ArenaAlloc NodePtr;
-
-typedef struct Node {
-	NodePtr lhs; // Our left
-	NodePtr rhs; // and right nodes
-
-	NodeType type;
-
-	char *text; // Where we store text from actual commands. Null on types other than NODE_ARG
-} Node;
-
-Arena node_arena;
-
-int node_arena_init(size_t size) {
-	ArenaResult result = arena_create(size * sizeof(Node), 8);
+int parser_init(size_t arena_size) {
+	ArenaResult result = arena_create(arena_size * sizeof(Node), 8);
 	if (!result.success) {
 		dustbunny_debug("failure creating arena for ast nodes");
 		return 1;
 	}
 
-	node_arena = result.arena;
+	assign_node_arena(result.arena);
+
 	return 0;
 }
 
-static NodePtr create_node(NodeType type, NodePtr lhs, NodePtr rhs) {
-	ArenaAllocResult result = arena_alloc(&node_arena, sizeof(Node));
-	if (!result.success) {
-		return (NodePtr){NULL};
+NodePtr parse_tokens(TokenPtr *tokens) {
+	char **argv = malloc(sizeof(char *) * 64);
+	int argc = 0;
+
+	for (int i = 0; tokens[i].arena != NULL; ++i) {
+		Token *token = arena_get_ptr(tokens[i]);
+		switch (token->type) {
+		case TOKEN_TEXT: {
+			char *tokstr = arena_get_ptr(token->value);
+			if (!tokstr) continue;
+			char *copy = malloc(strlen(tokstr) + 1);
+			argv[argc++] = strcpy(copy, tokstr);
+			break;
+		}
+		default:
+			continue;
+		}
 	}
+	argv[argc] = NULL;
 
-	Node *ptr = arena_get_ptr(result.alloc);
-	ptr->type = type;
-	ptr->lhs = lhs;
-	ptr->rhs = rhs;
+	NodePtr command = create_command(argv);
 
-	return result.alloc;
-}
-
-static NodeType get_type(Token tok) {
-	switch (tok.type) {
-	case TOKEN_TEXT:
-		return NODE_ARG;
-	case TOKEN_DBLAMPERSAND:
-		return NODE_AND;
-	case TOKEN_DBLPIPE:
-		return NODE_OR;
-	case TOKEN_PIPE:
-		return NODE_PIPE;
-	case TOKEN_BRACKETIN:
-		return NODE_REDIRECTIN;
-	case TOKEN_BRACKETOUT:
-		return NODE_REDIRECTOUT;
-	default:
-		return NODE_WTF;
-	}
+	return command;
 }

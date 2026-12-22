@@ -112,9 +112,11 @@ int tokenise_input(TokenPtr *token_buffer, size_t buffer_len, char *input) {
 			if (state.text_written > 0) {
 				finalise_and_write_token(&state, token_buffer);
 			}
-			if (state.tokens_written > 0 && token_buffer[state.tokens_written - 1].arena != NULL &&
-			    ((Token *)arena_get_ptr(token_buffer[state.tokens_written - 1]))->type !=
-			        TOKEN_SPACE) {
+			Token *last = arena_get_ptr(token_buffer[state.tokens_written - 1]);
+			if (last->type == TOKEN_SPACE && !state.in_quotes) {
+				continue;
+			}
+			if (state.tokens_written > 0 && token_buffer[state.tokens_written - 1].arena != NULL) {
 				token_buffer[state.tokens_written++] = token_new(TOKEN_SPACE, NULL);
 			}
 			break;

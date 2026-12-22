@@ -14,15 +14,15 @@
 #include "arena.h"
 #include "debug.h" // is_debug, dustbunny_debug()
 #include "dustbunny.h"
-#include "lexer.h"   // tokenise_input()
-#include "nodes.h"   // Node
+#include "lexer.h" // tokenise_input()
+#include "nodes.h" // Node
+#include "parser.h"
 #include "preproc.h" // preprocess_tokens()
 #include "tokens.h"  // Token
 #include "variables.h"
 #include "version.h" // DUSTBUNNY_VERSION_XXXXX
 
-// #include "parser.h"
-// #include "interpreter.h"
+#include "executor.h"
 
 // DUSTBUNNY - HOBBY LINUX SHELL
 // https://github.com/dot-underscore1703/dustbunny
@@ -154,6 +154,8 @@ int main(int argc, char **argv, char **envp) {
 
 		TokenPtr *processed = preprocess_tokens(token_buffer);
 
+		parser_init(1024);
+
 		if (dustbunny_state.print_tokens_only == true) {
 			printf("BEFORE PRE-PROCESSING:\n");
 			for (size_t idx = 0; token_buffer[idx].arena != NULL; ++idx) {
@@ -180,6 +182,9 @@ int main(int argc, char **argv, char **envp) {
 				}
 			}
 		}
+
+		NodePtr ast = parse_tokens(processed);
+		execute_ast(ast);
 
 		// cleanup on exit
 		free(token_buffer);

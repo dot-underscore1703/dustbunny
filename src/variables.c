@@ -13,6 +13,7 @@
 
 #include "arena.h"
 #include "debug.h"
+#include "dustbunny.h"
 
 // We can't just use strings because we still need a way to store the string.
 // You could argue that we do store the string because we store the hash,
@@ -27,22 +28,6 @@ typedef struct ShellVar {
 
 typedef ArenaAlloc ShellVarPtr;
 
-// macros used in hashing
-#define OFFSET 0x811C9DC5
-#define PRIME 0x01000193
-
-/// Hashing function, used for hashing keys to find a suitable index for them. FNV.
-static uint32_t hash_key(char *key) {
-	uint32_t hash = OFFSET;
-
-	while (*key != '\0') {
-		hash ^= (uint8_t)*key++;
-		hash *= PRIME;
-	}
-
-	return hash;
-}
-
 static Arena shellvar_arena;
 
 size_t environment_size;      // set size with init_shellenv()
@@ -55,7 +40,7 @@ size_t stored_variables = 0;
 /// searching for empty slots will return the index of the nearest empty slot to a key.
 /// will return -1 on failure
 static int find_slot(char type, char *key, uint32_t *output) {
-	uint32_t idx = hash_key(key) % environment_size;
+	uint32_t idx = fnv1a_hash((uint8_t *)key, strlen(key)) % environment_size;
 
 	// dont modify idx, it makes searching for free spots faster if we have to reverse direction
 	// and move back

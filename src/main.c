@@ -77,7 +77,7 @@ int main(int argc, char **argv, char **envp) {
 	while ((dustbunny_state.opt = getopt_long(argc, argv, "Vvdtc:h", long_options, NULL)) != -1) {
 		switch (dustbunny_state.opt) {
 		case 'v': {
-			printf(dustbunny_version_info);
+			printf("%s", dustbunny_version_info);
 			exit(EXIT_SUCCESS);
 			break;
 		}
@@ -101,7 +101,7 @@ int main(int argc, char **argv, char **envp) {
 			break;
 		}
 		case 'h': {
-			printf(dustbunny_usage);
+			printf("%s", dustbunny_usage);
 			exit(EXIT_SUCCESS);
 			break;
 		}

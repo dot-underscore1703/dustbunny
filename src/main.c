@@ -32,31 +32,38 @@ struct ShellState {
 
 	int opt; // Store arg parsing option.
 
-	bool interactive_input; // Are we reading user input or has our command been passed via args?
-	bool print_tokens_only; // If true, print the list of tokens instead of parsing/executing them.
+	bool interactive_input; // Are we reading user input or has our command been
+	                        // passed via args?
+	bool print_tokens_only; // If true, print the list of tokens instead of
+	                        // parsing/executing them.
 	bool print_variables_only;
 };
 
-const char *dustbunny_version_info =
-	"Dustbunny version " DUSTBUNNY_VERSION_MAJOR "." DUSTBUNNY_VERSION_MINOR
-	"." DUSTBUNNY_VERSION_PATCH "\n"
-	"Copyright (c)     " DUSTBUNNY_RELEASE_YEAR " Rory Lane.\n"
-	"License           MIT\n"
-	"Compiled on       " __DATE__ " at " __TIME__ ".\n\n"
-	"You can view the Dustbunny repo at https://github.com/dot-underscore1703/dustbunny\n";
+const char *dustbunny_version_info = "Dustbunny version " DUSTBUNNY_VERSION_MAJOR
+									 "." DUSTBUNNY_VERSION_MINOR "." DUSTBUNNY_VERSION_PATCH "\n"
+									 "Copyright (c)     " DUSTBUNNY_RELEASE_YEAR " Rory L.\n"
+									 "License           MIT\n"
+									 "Compiled on       " __DATE__ " at " __TIME__ ".\n\n"
+									 "You can view the Dustbunny repo at "
+									 "https://github.com/dot-underscore1703/dustbunny\n";
 
 const char *dustbunny_usage =
 	"dustbunny [OPTIONS]\n\n"
 
 	"Options:\n"
-	"     -v, --version               Print version information and then exit.\n"
-	"     -c, --command <COMMAND>     Execute a command from args rather than interactive input.\n"
-	"     -d, --debug                 Enter debug mode and enable extreme logging (very verbose, "
+	"     -v, --version               Print version information and then "
+	"exit.\n"
+	"     -c, --command <COMMAND>     Execute a command from args rather than "
+	"interactive input.\n"
+	"     -d, --debug                 Enter debug mode and enable extreme "
+	"logging (very verbose, "
 	"will clutter terminal).\n"
 	"     -h, --help                  Print usage information and then exit.\n"
-	"     -t, --tokens                Instead of parsing and executing input, lex into tokens and "
+	"     -t, --tokens                Instead of parsing and executing input, "
+	"lex into tokens and "
 	"print the tokens.\n"
-	"     -V, --variables             Print the variables given to dustbunny after processing "
+	"     -V, --variables             Print the variables given to dustbunny "
+	"after processing "
 	"them.";
 
 char *dustbunny_program_name = NULL;
